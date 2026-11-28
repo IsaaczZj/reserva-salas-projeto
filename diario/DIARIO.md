@@ -111,3 +111,36 @@ Quem não registra o erro, repete o erro.
 
 **O que faríamos diferente:**
 - <completar>
+
+---
+
+## Entrada 3 · Aula 3 · 2026-11-28 · Desafio difícil "Custo da revisão" (rascunho do agente: revisar)
+
+**Critério do desafio (escrito antes do código):**
+O workflow `revisao-ia.yml` passa a rodar `claude -p --output-format json`. O comentário do PR é montado por `scripts/comentario-revisao.js` a partir desse JSON.
+- **CC-1** · Dado o JSON da revisão com `result` e `total_cost_usd: 0.0123`, quando monto o comentário, então ele traz o texto da revisão e uma linha de rodapé com `US$ 0.0123`.
+- **CC-2** · Dado `total_cost_usd: 0.123456`, então o custo aparece com 4 casas (`US$ 0.1235`). Dado `0`, aparece `US$ 0.0000`.
+- **CC-3** · Dado um JSON sem `total_cost_usd`, então o comentário traz a revisão e diz "custo não informado". O comentário não quebra.
+- **CC-4** · Dado `is_error: true` ou um JSON inválido, então o comentário diz que a revisão por IA falhou e o que fazer (ver o log do job). O texto cru do erro não vai para o PR.
+
+**Resultado:**
+- **CC-1 a CC-4 ✅:** os 4 testes estão em `test/comentario-revisao.test.js`. O primeiro vermelho foi "módulo não encontrado". Para ver cada critério falhar separadamente, criamos um esqueleto vazio (lição da Entrada 1), e aí os 4 falharam.
+- **Como ficou:** `scripts/comentario-revisao.js` monta o comentário. O workflow roda `claude -p --output-format json` e chama o script. O rodapé fica assim: `💰 Custo desta revisão por IA: US$ 0.0422 (total_cost_usd)`.
+- **O revisor aprovou, mas achou um caso:** um JSON `null` derrubava o script (`TypeError`), e o PR ficaria sem comentário. Corrigimos com teste antes.
+
+**Erros do agente / riscos que continuam:**
+- **Ninguém viu o JSON de verdade.** O segredo `ANTHROPIC_API_KEY` não está configurado no repositório, então a revisão por IA foi **pulada em todos os PRs** até agora (6 a 8 segundos de job). O campo `total_cost_usd` só foi testado com dados de exemplo. A primeira execução com a chave confirma.
+- **Job verde mesmo com falha.** Com o `|| true`, uma falha do `claude` vira um aviso no comentário, mas o job continua verde.
+
+**O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
+1. `faca o difil` (desafio "Custo da revisão", com o pedido do slide: `Altere revisao-ia.yml para incluir o custo no comentário.`)
+2. <completar>
+3. <completar>
+
+**O que nós decidimos (e o agente não podia decidir):**
+- <completar: por exemplo, configurar ou não a ANTHROPIC_API_KEY e o limite de gasto>
+
+**Custo e tempo:** <custo da sessão> · <minutos>
+
+**O que faríamos diferente:**
+- <completar>
