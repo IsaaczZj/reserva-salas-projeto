@@ -37,3 +37,52 @@ export function criarReserva(reservas, pedido, agora = new Date()) {
   };
   return { status: 201, reserva };
 }
+
+// Consulta de reservas (SPEC-001, CA-4 a CA-8).
+const FUSO_BRASILIA_MS = -3 * 3600_000;
+const LIMITE_PADRAO = 10;
+const LIMITE_MAXIMO = 100;
+
+/**
+ * Filtra e pagina reservas.
+ * @param {Array} reservas  reservas que já existem, em ordem de criação
+ * @param {object} filtros  { sala, data, responsavel, pagina, limite } como texto da URL; vazio é ignorado
+ * @returns {{ status: 200, reservas: Array, total: number } | { status: number, erro: string }}
+ */
+export function listarReservas(reservas, filtros = {}) {
+  const { sala, data, responsavel, pagina, limite } = filtros;
+
+  if (sala && !salaExiste(sala)) return { status: 404, erro: `Sala não encontrada: ${sala}` };
+  if (data && !dataValida(data)) return { status: 400, erro: 'Data inválida: use AAAA-MM-DD, ex.: 2026-12-01' };
+
+  const paginar = Boolean(pagina || limite);
+  const numPagina = pagina ? inteiroPositivo(pagina) : 1;
+  const numLimite = limite ? inteiroPositivo(limite) : LIMITE_PADRAO;
+  if (!numPagina || !numLimite || numLimite > LIMITE_MAXIMO) {
+    return { status: 400, erro: `Paginação inválida: pagina e limite são inteiros a partir de 1; limite máximo ${LIMITE_MAXIMO}` };
+  }
+
+  const filtradas = reservas.filter((r) =>
+    (!sala || r.sala === sala) &&
+    (!data || diaEmBrasilia(r.inicio) === data) &&
+    (!responsavel || String(r.responsavel).toLowerCase() === responsavel.toLowerCase()));
+
+  const desde = (numPagina - 1) * numLimite;
+  const fatia = paginar ? filtradas.slice(desde, desde + numLimite) : filtradas;
+  return { status: 200, reservas: fatia, total: filtradas.length };
+}
+
+function inteiroPositivo(texto) {
+  return /^\d+$/.test(texto) && Number(texto) >= 1 ? Number(texto) : null;
+}
+
+// AAAA-MM-DD de um dia que existe no calendário (2026-02-30 não passa).
+function dataValida(texto) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+  const dia = new Date(`${texto}T00:00:00Z`);
+  return !Number.isNaN(dia.getTime()) && dia.toISOString().slice(0, 10) === texto;
+}
+
+function diaEmBrasilia(isoUtc) {
+  return new Date(new Date(isoUtc).getTime() + FUSO_BRASILIA_MS).toISOString().slice(0, 10);
+}
