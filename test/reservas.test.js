@@ -1,7 +1,7 @@
 // Testes das regras de reserva. Cada teste cita o critério de aceite (CA) da SPEC que ele prova.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarReserva, listarReservas } from '../src/reservas.js';
+import { criarReserva, listarReservas, cancelarReserva } from '../src/reservas.js';
 
 const AGORA = new Date('2026-12-01T08:00:00-03:00');
 const pedido = (extra = {}) => ({
@@ -215,4 +215,47 @@ test('CA-2: outra sala no mesmo horário NÃO é conflito', () => {
   const r = criarReserva(existente(), pedido({ sala: 'lab-2', responsavel: 'prof.bruno' }), AGORA);
   // Então a reserva é criada
   assert.equal(r.status, 201);
+});
+
+// SPEC-002: a reserva 1 é do lab-1, de prof.ana, das 14h às 16h do dia 02/12, criada pela própria regra.
+const reserva1 = () => criarReserva([], {
+  sala: 'lab-1',
+  inicio: '2026-12-02T14:00:00-03:00',
+  fim: '2026-12-02T16:00:00-03:00',
+  responsavel: 'prof.ana',
+}, AGORA).reserva;
+
+test('SPEC-002 CA-1: o responsável cancela a reserva e ela sai da lista', () => {
+  // Dado a reserva 1 e uma reserva 2, em outra sala
+  const lista = [reserva1(), gravada(2, 'lab-2', '2026-12-02T14:00:00-03:00')];
+  // Quando prof.ana cancela a reserva 1
+  const r = cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, AGORA);
+  // Então recebe 204, e a lista nova não tem mais a reserva 1
+  assert.equal(r.status, 204);
+  assert.equal(r.erro, undefined);
+  assert.deepEqual(ids(r), [2]);
+  // A lista recebida não muda: quem guarda as reservas troca pela lista nova
+  assert.equal(lista.length, 2);
+});
+
+test('SPEC-002 CA-3: id inexistente, inválido ou já cancelado devolve 404', () => {
+  // Dado só a reserva 1
+  const lista = [reserva1()];
+  // Quando alguém pede para cancelar a reserva 99, que não existe
+  const r = cancelarReserva(lista, '99', { responsavel: 'prof.ana' }, AGORA);
+  // Então recebe 404, e a mensagem cita o id e aponta GET /reservas (skill mensagem-de-erro)
+  assert.equal(r.status, 404);
+  assert.match(r.erro, /99/);
+  assert.match(r.erro, /GET \/reservas/);
+
+  // Id que não é inteiro positivo também não existe
+  for (const id of ['abc', '0', '-1', '1.5']) {
+    assert.equal(cancelarReserva(lista, id, { responsavel: 'prof.ana' }, AGORA).status, 404, id);
+  }
+
+  // Cancelar duas vezes a mesma reserva: o segundo pedido recebe 404
+  const primeiro = cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, AGORA);
+  assert.equal(primeiro.status, 204);
+  const segundo = cancelarReserva(primeiro.reservas, '1', { responsavel: 'prof.ana' }, AGORA);
+  assert.equal(segundo.status, 404);
 });

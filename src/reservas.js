@@ -1,4 +1,4 @@
-// Regras de reserva de salas (SPEC-001).
+// Regras de reserva de salas (SPEC-001 e SPEC-002).
 // Funções puras: recebem os dados e devolvem um resultado { status, reserva | erro }.
 // Não leem relógio nem banco por conta própria, por isso são fáceis de testar.
 import { salaExiste } from './salas.js';
@@ -79,6 +79,25 @@ export function listarReservas(reservas, filtros = {}) {
   const desde = (numPagina - 1) * numLimite;
   const fatia = paginar ? filtradas.slice(desde, desde + numLimite) : filtradas;
   return { status: 200, reservas: fatia, total: filtradas.length };
+}
+
+// Cancelamento de reserva (SPEC-002).
+/**
+ * Tenta cancelar uma reserva. Não muda a lista recebida: no sucesso, devolve a lista nova, sem a reserva.
+ * @param {Array} reservas   reservas que já existem, em ordem de criação
+ * @param {string} idTexto   id como veio na URL (ex.: '1')
+ * @param {object} pedido    { responsavel }
+ * @param {Date} agora       momento atual (injetado para o teste controlar o tempo)
+ * @returns {{ status: 204, reservas: Array } | { status: number, erro: string }}
+ */
+export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
+  const id = inteiroPositivo(idTexto);
+  const reserva = id && reservas.find((r) => r.id === id);
+  if (!reserva) {
+    return { status: 404, erro: `Reserva não encontrada: ${idTexto}. Veja as reservas existentes em GET /reservas.` };
+  }
+
+  return { status: 204, reservas: reservas.filter((r) => r !== reserva) };
 }
 
 function inteiroPositivo(texto) {
