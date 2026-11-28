@@ -5,6 +5,7 @@ import { criarReserva, listarReservas, cancelarReserva } from './reservas.js';
 
 export function criarApp({ agora = () => new Date() } = {}) {
   let reservas = [];
+  let ultimoId = 0; // maior id já emitido, mesmo que a reserva tenha sido cancelada (SPEC-002, CA-6)
 
   return async function tratar(req, res) {
     const url = new URL(req.url, 'http://localhost');
@@ -18,8 +19,11 @@ export function criarApp({ agora = () => new Date() } = {}) {
       }
       if (req.method === 'POST' && url.pathname === '/reservas') {
         const pedido = await lerJson(req);
-        const resultado = criarReserva(reservas, pedido, agora());
-        if (resultado.reserva) reservas.push(resultado.reserva);
+        const resultado = criarReserva(reservas, pedido, agora(), ultimoId);
+        if (resultado.reserva) {
+          reservas.push(resultado.reserva);
+          ultimoId = resultado.reserva.id;
+        }
         return responder(res, resultado.status, resultado.reserva ?? { erro: resultado.erro });
       }
       const rotaReserva = url.pathname.match(/^\/reservas\/([^/]+)$/);

@@ -198,3 +198,24 @@ test('SPEC-002 CA-5: DELETE de reserva que já começou devolve 409; no minuto d
   relogio.agora = new Date('2026-12-02T14:00:00-03:00');
   assert.equal((await cancelar(base, id, { responsavel: 'prof.ana' })).status, 204);
 });
+
+test('SPEC-002 CA-6: POST /reservas depois de um DELETE nunca repete um id já usado', async (t) => {
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Dado a reserva 1 cancelada (era a última criada)
+  const primeira = await criarReservaEm(base);
+  assert.equal(primeira.id, 1);
+  assert.equal((await cancelar(base, primeira.id, { responsavel: 'prof.ana' })).status, 204);
+  // Quando prof.bruno pede o mesmo horário, então a reserva é criada (201) com um id nunca usado
+  const doBruno = await criarReservaEm(base, { responsavel: 'prof.bruno' });
+  assert.notEqual(doBruno.id, 1);
+
+  // Cancelar uma reserva do meio também não faz o id repetir
+  const a = await criarReservaEm(base, { sala: 'lab-2' });
+  const b = await criarReservaEm(base, { sala: 'auditorio' });
+  assert.equal((await cancelar(base, a.id, { responsavel: 'prof.ana' })).status, 204);
+  const c = await criarReservaEm(base, { sala: 'lab-2' });
+  assert.ok(![a.id, b.id].includes(c.id), `id ${c.id} já foi usado`);
+  const lista = await idsEm(base);
+  assert.equal(new Set(lista).size, lista.length, `ids repetidos em GET /reservas: ${lista}`);
+});
