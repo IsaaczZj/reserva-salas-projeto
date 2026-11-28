@@ -108,6 +108,14 @@ export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
         `Confira o responsavel enviado ou veja as suas reservas em GET /reservas?responsavel=${pedido.responsavel}.`,
     };
   }
+  // CA-5 (SPEC-002): como no CA-3 da SPEC-001, só começou se inicio < agora; no minuto do início ainda cancela.
+  if (new Date(reserva.inicio) < agora) {
+    return {
+      status: 409,
+      erro: `A reserva ${reserva.id} já começou (${horarioEmBrasilia(reserva)}, horário de Brasília) e não pode mais ser cancelada: ` +
+        'o cancelamento só vale até o horário de início.',
+    };
+  }
 
   return { status: 204, reservas: reservas.filter((r) => r !== reserva) };
 }

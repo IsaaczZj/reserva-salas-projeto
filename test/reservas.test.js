@@ -296,3 +296,24 @@ test('SPEC-002 CA-2: quem não é o responsável recebe 403 sem ver o nome do do
   assert.equal(cancelarReserva(comNumero, '1', { responsavel: 'prof.ana' }, AGORA).status, 403);
   assert.equal(cancelarReserva(comNumero, '1', { responsavel: 123 }, AGORA).status, 204);
 });
+
+test('SPEC-002 CA-5: reserva que já começou devolve 409; no minuto do início ainda cancela', () => {
+  // Dado a reserva 1 (14h às 16h do dia 02/12) e agora = 02/12 às 14:30
+  const lista = [reserva1()];
+  const depoisDoInicio = new Date('2026-12-02T14:30:00-03:00');
+  // Quando prof.ana pede o cancelamento
+  const r = cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, depoisDoInicio);
+  // Então recebe 409, e a mensagem diz que a reserva já começou e não pode mais ser cancelada
+  assert.equal(r.status, 409);
+  assert.match(r.erro, /já começou/);
+  assert.match(r.erro, /cancelad/);
+  assert.equal(r.reservas, undefined);
+
+  // Borda: exatamente no início ainda não começou (só começou se inicio < agora)
+  const noInicio = new Date('2026-12-02T14:00:00-03:00');
+  assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, noInicio).status, 204);
+
+  // Ordem dos erros (SPEC-002): 403 e 400 vêm antes do 409
+  assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.bruno' }, depoisDoInicio).status, 403);
+  assert.equal(cancelarReserva(lista, '1', {}, depoisDoInicio).status, 400);
+});
