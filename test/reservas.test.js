@@ -276,3 +276,23 @@ test('SPEC-002 CA-4: sem responsavel devolve 400 com exemplo do corpo', () => {
   // Ordem dos erros (SPEC-002): id que não existe, mesmo sem responsavel, é 404
   assert.equal(cancelarReserva(lista, '99', {}, AGORA).status, 404);
 });
+
+test('SPEC-002 CA-2: quem não é o responsável recebe 403 sem ver o nome do dono', () => {
+  // Dado a reserva 1, de prof.ana
+  const lista = [reserva1()];
+  // Quando prof.bruno pede o cancelamento
+  const r = cancelarReserva(lista, '1', { responsavel: 'prof.bruno' }, AGORA);
+  // Então recebe 403, e a mensagem diz que só o responsável cancela, sem citar quem reservou
+  assert.equal(r.status, 403);
+  assert.match(r.erro, /só o responsável/i);
+  assert.doesNotMatch(r.erro, /prof\.ana/i);
+  assert.equal(r.reservas, undefined);
+
+  // A comparação não diferencia maiúsculas (como no CA-6 da SPEC-001)
+  assert.equal(cancelarReserva(lista, '1', { responsavel: 'Prof.Ana' }, AGORA).status, 204);
+
+  // Responsável que não é texto (o POST aceita) não derruba a comparação
+  const comNumero = [{ ...reserva1(), responsavel: 123 }];
+  assert.equal(cancelarReserva(comNumero, '1', { responsavel: 'prof.ana' }, AGORA).status, 403);
+  assert.equal(cancelarReserva(comNumero, '1', { responsavel: 123 }, AGORA).status, 204);
+});

@@ -100,6 +100,14 @@ export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
   if (!pedido?.responsavel) {
     return { status: 400, erro: 'Falta o campo responsavel: informe no corpo quem fez a reserva, ex.: { "responsavel": "prof.ana" }' };
   }
+  // CA-2 (SPEC-002): sem diferenciar maiúsculas, como no filtro por responsável. A mensagem cita só quem pediu, nunca o dono.
+  if (String(reserva.responsavel).toLowerCase() !== String(pedido.responsavel).toLowerCase()) {
+    return {
+      status: 403,
+      erro: `Só o responsável pela reserva ${reserva.id} pode cancelá-la, e ela não está no nome de ${pedido.responsavel}. ` +
+        `Confira o responsavel enviado ou veja as suas reservas em GET /reservas?responsavel=${pedido.responsavel}.`,
+    };
+  }
 
   return { status: 204, reservas: reservas.filter((r) => r !== reserva) };
 }
