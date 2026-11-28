@@ -160,4 +160,59 @@ test('CA-8: paginação devolve a fatia pedida e o total filtrado', () => {
   }
 });
 
-// Lab 3: escreva aqui os testes do CA-2 ANTES de mexer em src/reservas.js.
+// CA-2: a reserva que já existe no lab-1, das 14h às 16h do dia 01/12, criada pela própria regra.
+const existente = () => [criarReserva([], pedido(), AGORA).reserva];
+
+test('CA-2: horário sobreposto na mesma sala devolve 409', () => {
+  // Dado uma reserva no lab-1 das 14h às 16h
+  // Quando outra pessoa pede o lab-1 das 15h às 17h
+  const r = criarReserva(existente(), pedido({
+    inicio: '2026-12-01T15:00:00-03:00',
+    fim: '2026-12-01T17:00:00-03:00',
+    responsavel: 'prof.bruno',
+  }), AGORA);
+  // Então recebe 409, e a mensagem diz o horário ocupado e o que fazer (skill mensagem-de-erro)
+  assert.equal(r.status, 409);
+  assert.equal(r.reserva, undefined);
+  assert.match(r.erro, /lab-1/);
+  assert.match(r.erro, /14:00/);
+  assert.match(r.erro, /GET \/reservas/);
+});
+
+test('CA-2: horário por dentro de outra reserva devolve 409', () => {
+  // Dado uma reserva no lab-1 das 14h às 16h
+  // Quando outra pessoa pede o lab-1 das 14h30 às 15h30, inteiro dentro dela
+  const r = criarReserva(existente(), pedido({
+    inicio: '2026-12-01T14:30:00-03:00',
+    fim: '2026-12-01T15:30:00-03:00',
+    responsavel: 'prof.bruno',
+  }), AGORA);
+  // Então recebe 409
+  assert.equal(r.status, 409);
+});
+
+test('CA-2: horário encostado NÃO é conflito', () => {
+  // Dado uma reserva no lab-1 das 14h às 16h
+  // Quando outra pessoa pede o lab-1 das 16h às 18h, e também das 12h às 14h
+  const depois = criarReserva(existente(), pedido({
+    inicio: '2026-12-01T16:00:00-03:00',
+    fim: '2026-12-01T18:00:00-03:00',
+    responsavel: 'prof.bruno',
+  }), AGORA);
+  const antes = criarReserva(existente(), pedido({
+    inicio: '2026-12-01T12:00:00-03:00',
+    fim: '2026-12-01T14:00:00-03:00',
+    responsavel: 'prof.bruno',
+  }), AGORA);
+  // Então as duas reservas são criadas
+  assert.equal(depois.status, 201);
+  assert.equal(antes.status, 201);
+});
+
+test('CA-2: outra sala no mesmo horário NÃO é conflito', () => {
+  // Dado uma reserva no lab-1 das 14h às 16h
+  // Quando outra pessoa pede o lab-2 das 14h às 16h
+  const r = criarReserva(existente(), pedido({ sala: 'lab-2', responsavel: 'prof.bruno' }), AGORA);
+  // Então a reserva é criada
+  assert.equal(r.status, 201);
+});
