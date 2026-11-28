@@ -317,3 +317,32 @@ test('SPEC-002 CA-5: reserva que já começou devolve 409; no minuto do início 
   assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.bruno' }, depoisDoInicio).status, 403);
   assert.equal(cancelarReserva(lista, '1', {}, depoisDoInicio).status, 400);
 });
+
+test('SPEC-002 CA-6: o id novo nunca repete um id já usado, nem o da reserva cancelada', () => {
+  // Dado as reservas 1 (lab-1, 14h às 16h do dia 02/12) e 2 (lab-2), e a reserva 1 cancelada
+  const r2 = gravada(2, 'lab-2', '2026-12-02T14:00:00-03:00');
+  const semA1 = cancelarReserva([reserva1(), r2], '1', { responsavel: 'prof.ana' }, AGORA);
+  assert.deepEqual(ids(semA1), [2]);
+  // Quando prof.bruno pede o lab-1 no mesmo horário da reserva cancelada
+  const nova = criarReserva(semA1.reservas, {
+    sala: 'lab-1',
+    inicio: '2026-12-02T14:00:00-03:00',
+    fim: '2026-12-02T16:00:00-03:00',
+    responsavel: 'prof.bruno',
+  }, AGORA);
+  // Então a reserva é criada, sem o 409 de conflito, com um id que nunca foi usado
+  assert.equal(nova.status, 201);
+  assert.ok(![1, 2].includes(nova.reserva.id), `id ${nova.reserva.id} já foi usado`);
+
+  // Vale também quando a cancelada era a última criada: quem guarda a lista informa o último id emitido
+  const semA2 = cancelarReserva([reserva1(), r2], '2', { responsavel: 'prof.ana' }, AGORA);
+  assert.deepEqual(ids(semA2), [1]);
+  const outra = criarReserva(semA2.reservas, {
+    sala: 'lab-2',
+    inicio: '2026-12-02T14:00:00-03:00',
+    fim: '2026-12-02T15:00:00-03:00',
+    responsavel: 'prof.bruno',
+  }, AGORA, 2);
+  assert.equal(outra.status, 201);
+  assert.ok(![1, 2].includes(outra.reserva.id), `id ${outra.reserva.id} já foi usado`);
+});

@@ -10,8 +10,9 @@ const CAMPOS_OBRIGATORIOS = ['sala', 'inicio', 'fim', 'responsavel'];
  * @param {Array} reservas  reservas que já existem
  * @param {object} pedido   { sala, inicio, fim, responsavel } com datas em ISO 8601
  * @param {Date} agora      momento atual (injetado para o teste controlar o tempo)
+ * @param {number} ultimoId maior id já emitido, mesmo de reserva cancelada (quem guarda a lista informa)
  */
-export function criarReserva(reservas, pedido, agora = new Date()) {
+export function criarReserva(reservas, pedido, agora = new Date(), ultimoId = 0) {
   const faltando = CAMPOS_OBRIGATORIOS.filter((campo) => !pedido?.[campo]);
   if (faltando.length) return { status: 400, erro: `Campos obrigatórios: ${faltando.join(', ')}` };
 
@@ -37,8 +38,9 @@ export function criarReserva(reservas, pedido, agora = new Date()) {
     };
   }
 
+  // CA-6 (SPEC-002): o id nunca se repete, nem o de uma reserva cancelada.
   const reserva = {
-    id: reservas.length + 1,
+    id: reservas.reduce((maior, r) => Math.max(maior, r.id), ultimoId) + 1,
     sala: pedido.sala,
     inicio: inicio.toISOString(),
     fim: fim.toISOString(),
