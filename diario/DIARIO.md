@@ -144,3 +144,44 @@ O workflow `revisao-ia.yml` passa a rodar `claude -p --output-format json`. O co
 
 **O que faríamos diferente:**
 - <completar>
+
+---
+
+## Entrada 4 · Aula 4 · 2026-11-28 · Lab 4: a SPEC-002 pela mini-fábrica (rascunho do agente: revisar)
+
+**O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
+1. `faca o lab 4` (com os slides dos 6 passos)
+2. `Aprovo o plano` (portão humano do contrato)
+3. `Aplicar a regra` (portão humano das lições)
+
+**O caminho da SPEC-002 pelo `docs/fluxo.yaml` (PR #7):**
+
+| Etapa | Quem | O que entregou | Portão |
+|---|---|---|---|
+| intencao | pessoa (dono) | decidiu 3 perguntas abertas e aprovou a SPEC-002 em 28/11 | **humano** ✅ |
+| contrato | `planejador` | plano em 7 passos do tamanho de um commit, sem pergunta bloqueante | **humano** ✅ ("Aprovo o plano") |
+| construcao | `construtor` | 7 commits, cada um com o vermelho registrado; 38 de 38 | automático: o pre-commit passou 8 vezes |
+| revisao | `revisor` (contexto limpo: só a branch e a SPEC) | APROVADO, 6 de 6 critérios nas duas camadas | agente ✅ |
+| pr | GitHub Actions | PR #7 | **humano**: falta o CI verde e alguém do grupo aprovar |
+| licoes | pessoa | L-01, L-02 e L-03; a L-01 virou regra (`fluxo.yaml` v1.1.0, etapa `critica`) | **humano** ✅ ("Aplicar a regra") |
+
+Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (intenção e contrato). O do PR é o terceiro de pessoa, e o das lições é o quarto.
+
+**3 acertos do agente:**
+- Parou duas vezes, nos portões humanos (decisões da SPEC e aprovação do plano), dizendo quem decide, o quê e por quê, em vez de seguir sozinho.
+- O construtor registrou o vermelho de cada um dos 7 passos. Ele usou um esqueleto vazio para cada teste falhar sozinho (lição da Entrada 1).
+- O revisor, sem as justificativas do construtor, achou pontos que ninguém tinha visto: o link do 403 sem `encodeURIComponent` e a garantia do CA-6 dependendo do `app.js`.
+
+**Erros do agente (pelo menos 1, com evidência):**
+- O construtor preencheu sozinho um "…" do plano (o pedido da parte b do CA-6) e acrescentou helpers e asserções fora do plano → `docs/licoes/L-03-construtor-preencheu-o-plano.md`.
+- A SPEC-002 tinha passado pelo planejador ainda em rascunho, no Lab 2, e aquele plano foi jogado fora → `docs/licoes/L-01-spec-em-rascunho-chegou-ao-planejador.md`, que **virou regra** no commit `adec2e4`.
+
+**O que nós decidimos (e o agente não podia decidir):**
+- O responsável vai no corpo JSON do `DELETE`. A coordenação aceita o risco de identidade até existir login. A ordem dos erros é 404 → 400 → 403 → 409.
+- Aprovar o plano do planejador com os padrões propostos.
+- Aplicar a L-01 como regra (etapa `critica` no fluxo).
+
+**Custo e tempo:** <custo da sessão> · <minutos>
+
+**O que faríamos diferente:**
+- <completar>

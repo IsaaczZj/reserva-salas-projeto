@@ -74,3 +74,148 @@ test('CA-8: GET /reservas pagina e devolve X-Total-Count', async () => {
 
   assert.equal((await fetch(`${base}/reservas?limite=101`)).status, 400);
 });
+
+// SPEC-002: cada teste sobe o seu próprio servidor, com a lista vazia e um relógio que o teste pode trocar.
+// Quem chama fecha o servidor com t.after(fechar).
+async function servidorNovo() {
+  const relogio = { agora: new Date('2026-12-01T08:00:00-03:00') };
+  const servidor = createServer(criarApp({ agora: () => relogio.agora }));
+  await new Promise((ok) => servidor.listen(0, ok));
+  return {
+    base: `http://localhost:${servidor.address().port}`,
+    relogio,
+    fechar: () => new Promise((ok) => servidor.close(ok)),
+  };
+}
+
+// Cria uma reserva (por padrão, a reserva 1 da SPEC-002) e devolve o JSON dela.
+async function criarReservaEm(base, extra = {}) {
+  const resp = await fetch(`${base}/reservas`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sala: 'lab-1',
+      inicio: '2026-12-02T14:00:00-03:00',
+      fim: '2026-12-02T16:00:00-03:00',
+      responsavel: 'prof.ana',
+      ...extra,
+    }),
+  });
+  assert.equal(resp.status, 201);
+  return resp.json();
+}
+
+// DELETE /reservas/{id}; sem `corpo`, o pedido vai sem corpo nenhum.
+function cancelar(base, id, corpo) {
+  const comCorpo = corpo === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) };
+  return fetch(`${base}/reservas/${id}`, { method: 'DELETE', ...comCorpo });
+}
+
+async function idsEm(base) {
+  const resp = await fetch(`${base}/reservas`);
+  assert.equal(resp.status, 200);
+  return (await resp.json()).map((r) => r.id);
+}
+
+test('SPEC-002 CA-1: DELETE /reservas/1 devolve 204 sem corpo e GET /reservas não traz o id 1', async (t) => {
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Dado a reserva 1
+  const { id } = await criarReservaEm(base);
+  assert.equal(id, 1);
+  // Quando prof.ana pede DELETE /reservas/1
+  const resp = await cancelar(base, 1, { responsavel: 'prof.ana' });
+  // Então recebe 204 sem corpo, e GET /reservas não traz mais a reserva 1
+  assert.equal(resp.status, 204);
+  assert.equal(await resp.text(), '');
+  assert.equal(resp.headers.get('content-type'), null);
+  assert.ok(!(await idsEm(base)).includes(1));
+});
+
+test('SPEC-002 CA-2: DELETE de quem não é o responsável devolve 403 e a reserva continua', async (t) => {
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Dado a reserva 1, de prof.ana
+  const { id } = await criarReservaEm(base);
+  // Quando prof.bruno pede o cancelamento, então recebe 403 e a reserva continua
+  assert.equal((await cancelar(base, id, { responsavel: 'prof.bruno' })).status, 403);
+  assert.ok((await idsEm(base)).includes(id));
+  // Quando Prof.Ana pede, então cancela (sem diferenciar maiúsculas)
+  assert.equal((await cancelar(base, id, { responsavel: 'Prof.Ana' })).status, 204);
+});
+
+test('SPEC-002 CA-3: DELETE de id inexistente, inválido ou já cancelado devolve 404', async (t) => {
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Rota que não existe também devolve 404: por isso o teste confere a mensagem, não só o status
+  const naoExiste = await cancelar(base, 99, { responsavel: 'prof.ana' });
+  assert.equal(naoExiste.status, 404);
+  const { erro } = await naoExiste.json();
+  assert.match(erro, /99/);
+  assert.match(erro, /GET \/reservas/);
+
+  for (const id of ['abc', '0']) {
+    const resp = await cancelar(base, id, { responsavel: 'prof.ana' });
+    assert.equal(resp.status, 404, id);
+    assert.match((await resp.json()).erro, /GET \/reservas/, id);
+  }
+
+  // Cancelar duas vezes: o segundo pedido recebe 404
+  const reserva = await criarReservaEm(base);
+  assert.equal((await cancelar(base, reserva.id, { responsavel: 'prof.ana' })).status, 204);
+  const deNovo = await cancelar(base, reserva.id, { responsavel: 'prof.ana' });
+  assert.equal(deNovo.status, 404);
+  assert.match((await deNovo.json()).erro, /GET \/reservas/);
+});
+
+test('SPEC-002 CA-4: DELETE sem responsavel devolve 400 e a reserva continua', async (t) => {
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Dado a reserva 1
+  const { id } = await criarReservaEm(base);
+  // Quando o pedido vem sem corpo, sem responsavel ou com responsavel vazio
+  for (const corpo of [undefined, {}, { responsavel: '' }]) {
+    const resp = await cancelar(base, id, corpo);
+    // Então recebe 400 que cita o campo (e não o 400 de JSON inválido)
+    assert.equal(resp.status, 400, `corpo ${JSON.stringify(corpo)}`);
+    assert.match((await resp.json()).erro, /responsavel/);
+  }
+  // E a reserva continua
+  assert.ok((await idsEm(base)).includes(id));
+});
+
+test('SPEC-002 CA-5: DELETE de reserva que já começou devolve 409; no minuto do início devolve 204', async (t) => {
+  const { base, relogio, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Dado a reserva 1, criada em 01/12 às 08:00
+  const { id } = await criarReservaEm(base);
+  // Quando o relógio chega a 02/12 às 14:30 e prof.ana pede o cancelamento
+  relogio.agora = new Date('2026-12-02T14:30:00-03:00');
+  // Então recebe 409 e a reserva continua
+  assert.equal((await cancelar(base, id, { responsavel: 'prof.ana' })).status, 409);
+  assert.ok((await idsEm(base)).includes(id));
+  // Borda: exatamente às 14:00, o início, ainda cancela
+  relogio.agora = new Date('2026-12-02T14:00:00-03:00');
+  assert.equal((await cancelar(base, id, { responsavel: 'prof.ana' })).status, 204);
+});
+
+test('SPEC-002 CA-6: POST /reservas depois de um DELETE nunca repete um id já usado', async (t) => {
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  // Dado a reserva 1 cancelada (era a última criada)
+  const primeira = await criarReservaEm(base);
+  assert.equal(primeira.id, 1);
+  assert.equal((await cancelar(base, primeira.id, { responsavel: 'prof.ana' })).status, 204);
+  // Quando prof.bruno pede o mesmo horário, então a reserva é criada (201) com um id nunca usado
+  const doBruno = await criarReservaEm(base, { responsavel: 'prof.bruno' });
+  assert.notEqual(doBruno.id, 1);
+
+  // Cancelar uma reserva do meio também não faz o id repetir
+  const a = await criarReservaEm(base, { sala: 'lab-2' });
+  const b = await criarReservaEm(base, { sala: 'auditorio' });
+  assert.equal((await cancelar(base, a.id, { responsavel: 'prof.ana' })).status, 204);
+  const c = await criarReservaEm(base, { sala: 'lab-2' });
+  assert.ok(![a.id, b.id].includes(c.id), `id ${c.id} já foi usado`);
+  const lista = await idsEm(base);
+  assert.equal(new Set(lista).size, lista.length, `ids repetidos em GET /reservas: ${lista}`);
+});

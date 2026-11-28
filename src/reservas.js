@@ -1,4 +1,4 @@
-// Regras de reserva de salas (SPEC-001).
+// Regras de reserva de salas (SPEC-001 e SPEC-002).
 // Funções puras: recebem os dados e devolvem um resultado { status, reserva | erro }.
 // Não leem relógio nem banco por conta própria, por isso são fáceis de testar.
 import { salaExiste } from './salas.js';
@@ -10,8 +10,9 @@ const CAMPOS_OBRIGATORIOS = ['sala', 'inicio', 'fim', 'responsavel'];
  * @param {Array} reservas  reservas que já existem
  * @param {object} pedido   { sala, inicio, fim, responsavel } com datas em ISO 8601
  * @param {Date} agora      momento atual (injetado para o teste controlar o tempo)
+ * @param {number} ultimoId maior id já emitido, mesmo de reserva cancelada (quem guarda a lista informa)
  */
-export function criarReserva(reservas, pedido, agora = new Date()) {
+export function criarReserva(reservas, pedido, agora = new Date(), ultimoId = 0) {
   const faltando = CAMPOS_OBRIGATORIOS.filter((campo) => !pedido?.[campo]);
   if (faltando.length) return { status: 400, erro: `Campos obrigatórios: ${faltando.join(', ')}` };
 
@@ -37,8 +38,9 @@ export function criarReserva(reservas, pedido, agora = new Date()) {
     };
   }
 
+  // CA-6 (SPEC-002): o id nunca se repete, nem o de uma reserva cancelada.
   const reserva = {
-    id: reservas.length + 1,
+    id: reservas.reduce((maior, r) => Math.max(maior, r.id), ultimoId) + 1,
     sala: pedido.sala,
     inicio: inicio.toISOString(),
     fim: fim.toISOString(),
@@ -79,6 +81,45 @@ export function listarReservas(reservas, filtros = {}) {
   const desde = (numPagina - 1) * numLimite;
   const fatia = paginar ? filtradas.slice(desde, desde + numLimite) : filtradas;
   return { status: 200, reservas: fatia, total: filtradas.length };
+}
+
+// Cancelamento de reserva (SPEC-002).
+/**
+ * Tenta cancelar uma reserva. Não muda a lista recebida: no sucesso, devolve a lista nova, sem a reserva.
+ * @param {Array} reservas   reservas que já existem, em ordem de criação
+ * @param {string} idTexto   id como veio na URL (ex.: '1')
+ * @param {object} pedido    { responsavel }
+ * @param {Date} agora       momento atual (injetado para o teste controlar o tempo)
+ * @returns {{ status: 204, reservas: Array } | { status: number, erro: string }}
+ */
+export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
+  const id = inteiroPositivo(idTexto);
+  const reserva = id && reservas.find((r) => r.id === id);
+  if (!reserva) {
+    return { status: 404, erro: `Reserva não encontrada: ${idTexto}. Veja as reservas existentes em GET /reservas.` };
+  }
+  // Ordem dos erros (SPEC-002): 404 → 400 → 403 → 409.
+  if (!pedido?.responsavel) {
+    return { status: 400, erro: 'Falta o campo responsavel: informe no corpo quem fez a reserva, ex.: { "responsavel": "prof.ana" }' };
+  }
+  // CA-2 (SPEC-002): sem diferenciar maiúsculas, como no filtro por responsável. A mensagem cita só quem pediu, nunca o dono.
+  if (String(reserva.responsavel).toLowerCase() !== String(pedido.responsavel).toLowerCase()) {
+    return {
+      status: 403,
+      erro: `Só o responsável pela reserva ${reserva.id} pode cancelá-la, e ela não está no nome de ${pedido.responsavel}. ` +
+        `Confira o responsavel enviado ou veja as suas reservas em GET /reservas?responsavel=${pedido.responsavel}.`,
+    };
+  }
+  // CA-5 (SPEC-002): como no CA-3 da SPEC-001, só começou se inicio < agora; no minuto do início ainda cancela.
+  if (new Date(reserva.inicio) < agora) {
+    return {
+      status: 409,
+      erro: `A reserva ${reserva.id} já começou (${horarioEmBrasilia(reserva)}, horário de Brasília) e não pode mais ser cancelada: ` +
+        'o cancelamento só vale até o horário de início.',
+    };
+  }
+
+  return { status: 204, reservas: reservas.filter((r) => r !== reserva) };
 }
 
 function inteiroPositivo(texto) {
