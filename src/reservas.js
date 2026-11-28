@@ -96,6 +96,10 @@ export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
   if (!reserva) {
     return { status: 404, erro: `Reserva não encontrada: ${idTexto}. Veja as reservas existentes em GET /reservas.` };
   }
+  // Ordem dos erros (SPEC-002): 404 → 400 → 403 → 409.
+  if (!pedido?.responsavel) {
+    return { status: 400, erro: 'Falta o campo responsavel: informe no corpo quem fez a reserva, ex.: { "responsavel": "prof.ana" }' };
+  }
 
   return { status: 204, reservas: reservas.filter((r) => r !== reserva) };
 }

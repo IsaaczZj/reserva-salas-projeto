@@ -259,3 +259,20 @@ test('SPEC-002 CA-3: id inexistente, inválido ou já cancelado devolve 404', ()
   const segundo = cancelarReserva(primeiro.reservas, '1', { responsavel: 'prof.ana' }, AGORA);
   assert.equal(segundo.status, 404);
 });
+
+test('SPEC-002 CA-4: sem responsavel devolve 400 com exemplo do corpo', () => {
+  // Dado a reserva 1
+  const lista = [reserva1()];
+  // Quando o pedido vem sem responsavel, com responsavel vazio ou sem corpo
+  for (const corpo of [{}, { responsavel: '' }, undefined, null]) {
+    const r = cancelarReserva(lista, '1', corpo, AGORA);
+    // Então recebe 400, e a mensagem cita o campo e mostra um exemplo do corpo
+    assert.equal(r.status, 400, `corpo ${JSON.stringify(corpo)}`);
+    assert.match(r.erro, /responsavel/);
+    assert.match(r.erro, /\{ "responsavel": "/);
+    assert.equal(r.reservas, undefined);
+  }
+
+  // Ordem dos erros (SPEC-002): id que não existe, mesmo sem responsavel, é 404
+  assert.equal(cancelarReserva(lista, '99', {}, AGORA).status, 404);
+});
