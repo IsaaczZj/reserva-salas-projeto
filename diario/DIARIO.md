@@ -60,3 +60,54 @@ Quem não registra o erro, repete o erro.
 
 **O que faríamos diferente:**
 - <completar>
+
+---
+
+## Entrada 2 · Aula 2 · 2026-11-28 · Desafio difícil "Crítico de SPEC" (rascunho do agente: revisar)
+
+**Critério do desafio (escrito antes de criar o subagente):**
+- **CR-1** · Dado a SPEC-002, em que o CA-1 depende de uma pergunta aberta (corpo no `DELETE`), quando rodo o `critico`,
+  então o veredito é **VOLTA PARA O DONO** e o item "nenhuma pergunta aberta bloqueia o primeiro critério" sai reprovado, citando a linha.
+- **CR-2** · Dado a SPEC-001, que está aprovada e já virou código, quando rodo o `critico`, então o veredito é **PRONTA PARA PLANEJAR**, com nota de 8 ou mais.
+- **CR-3** · Dado a mesma SPEC, quando rodo o `critico` duas vezes, então a nota é a mesma, porque a rubrica tem pontos fixos.
+- **CR-4** · O `critico` não altera nenhum arquivo: só tem ferramentas de leitura, e o `git status` não muda depois que ele roda.
+
+**Resultado dos testes do critério:**
+
+| Rodada | SPEC | Rubrica | Veredito · nota |
+|---|---|---|---|
+| 1 | SPEC-002 | v1 | VOLTA PARA O DONO · 7 |
+| 2 | SPEC-002 | v1 | VOLTA PARA O DONO · **6** ← CR-3 falhou |
+| 3 | SPEC-002 (subagente `critico` de verdade) | v1 | VOLTA PARA O DONO · 7 |
+| 4 | SPEC-001 | v1 | PRONTA PARA PLANEJAR · 9 |
+| 5 | SPEC-002 | v2 | VOLTA PARA O DONO · 6 |
+| 6 | SPEC-002 | v2 | VOLTA PARA O DONO · 6 |
+| 7 | SPEC-001 | v2 | PRONTA PARA PLANEJAR · 9 |
+
+- CR-1 ✅: em todas as rodadas na SPEC-002, o item 6 sai reprovado, citando SPEC-002:56-57 (corpo no `DELETE`).
+- CR-2 ✅: a SPEC-001 dá 9 e PRONTA PARA PLANEJAR.
+- CR-3 ❌ → ✅: com a rubrica v1, a mesma SPEC levou 7 e 6. Tudo por causa do item 2 ("Problema com evidência"): uma rodada aceitou "a reserva não sai da agenda" como fato, e a outra não. Na v2, o item 2 ficou objetivo (número, frequência observada ou queixa atribuída; dano no futuro não conta), e as duas rodadas deram 6 com o mesmo resultado em todos os itens.
+- CR-4 ✅: o `critico.md` só tem `Read, Grep, Glob`, e o `git status` depois das rodadas só mostra os arquivos que nós editamos.
+
+**O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
+1. `faca o dificil` (desafio "Crítico de SPEC", com o pedido do slide: `Crie .claude/agents/critico.md no modelo do revisor.`)
+2. <completar>
+3. <completar>
+
+**3 acertos do agente:**
+- Escreveu o critério (CR-1 a CR-4) antes de criar o subagente e testou contra duas SPECs reais com resultado esperado conhecido.
+- Rodou a mesma SPEC mais de uma vez e por isso descobriu que a nota não se repetia. Uma rodada só teria passado.
+- Corrigiu a rubrica, e não o critério, quando o CR-3 falhou.
+
+**Erros do agente (pelo menos 1, com evidência):**
+- A primeira rubrica tinha um item subjetivo (item 2), e a nota da SPEC-002 variou entre 7 e 6 → candidata a lição: "rubrica de IA precisa de critério objetivo; teste rodando duas vezes".
+- Na SPEC-001, o item 3 contou 7 de 8 critérios numa rodada e 6 de 8 na outra. A nota não mudou só por causa do arredondamento para baixo. Esse risco continua.
+- O subagente novo não pode ser chamado na mesma sessão em que foi criado (`Agent type 'critico' not found`). As rodadas 1, 2 e 4 a 7 usaram um agente genérico lendo o `critico.md`. Só a rodada 3 usou o subagente de verdade.
+
+**O que nós decidimos (e o agente não podia decidir):**
+- <completar>
+
+**Custo e tempo:** <custo da sessão> · <minutos>
+
+**O que faríamos diferente:**
+- <completar>
