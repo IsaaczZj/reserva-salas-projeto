@@ -26,7 +26,16 @@ export function criarReserva(reservas, pedido, agora = new Date()) {
 
   // CA-3 (SPEC-001): só é passado se inicio < agora; começar exatamente agora é permitido.
   if (inicio < agora) return { status: 400, erro: 'A reserva não pode começar no passado' };
-  // TODO CA-2 (SPEC-001): conflito de horário na mesma sala é recusado com 409. (Lab 3, teste antes!)
+  // CA-2 (SPEC-001): na mesma sala, intervalos que se cruzam conflitam; encostar (fim == início) não conflita.
+  const conflito = reservas.find((r) =>
+    r.sala === pedido.sala && inicio < new Date(r.fim) && new Date(r.inicio) < fim);
+  if (conflito) {
+    return {
+      status: 409,
+      erro: `Conflito de horário: o ${pedido.sala} já está reservado ${horarioEmBrasilia(conflito)} (horário de Brasília). ` +
+        `Escolha outro horário ou outra sala; veja a agenda em GET /reservas?sala=${pedido.sala}.`,
+    };
+  }
 
   const reserva = {
     id: reservas.length + 1,
@@ -85,4 +94,12 @@ function dataValida(texto) {
 
 function diaEmBrasilia(isoUtc) {
   return new Date(new Date(isoUtc).getTime() + FUSO_BRASILIA_MS).toISOString().slice(0, 10);
+}
+
+// "em 01/12/2026 das 14:00 às 16:00", no horário de Brasília. Não mostra quem reservou.
+function horarioEmBrasilia({ inicio, fim }) {
+  const local = (iso) => new Date(new Date(iso).getTime() + FUSO_BRASILIA_MS).toISOString();
+  const [dia, horaInicio] = [local(inicio).slice(0, 10), local(inicio).slice(11, 16)];
+  const [ano, mes, d] = dia.split('-');
+  return `em ${d}/${mes}/${ano} das ${horaInicio} às ${local(fim).slice(11, 16)}`;
 }
