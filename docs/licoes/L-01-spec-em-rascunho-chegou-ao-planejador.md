@@ -18,4 +18,4 @@ mas nenhum fluxo o chama.
 **Sugestão:** criar uma etapa `critica` entre `intencao` e `contrato`, feita pelo subagente `critico`, com o portão
 "veredito PRONTA PARA PLANEJAR". Com VOLTA PARA O DONO, a SPEC volta para a intenção.
 
-**Virou regra?** sim: `docs/fluxo.yaml` v1.1.0, etapa `critica` (subagente `critico`) entre `intencao` e `contrato`, no commit "docs: L-01 vira regra".
+**Virou regra?** sim: `docs/fluxo.yaml` v1.1.0, etapa `critica` (subagente `critico`) entre `intencao` e `contrato`, no commit `adec2e4`.
