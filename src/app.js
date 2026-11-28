@@ -1,7 +1,7 @@
 // Camada HTTP: só traduz requisição em chamada de função e resultado em resposta.
 // A regra de negócio mora em reservas.js.
 import { SALAS } from './salas.js';
-import { criarReserva } from './reservas.js';
+import { criarReserva, listarReservas } from './reservas.js';
 
 export function criarApp({ agora = () => new Date() } = {}) {
   const reservas = [];
@@ -10,7 +10,12 @@ export function criarApp({ agora = () => new Date() } = {}) {
     const url = new URL(req.url, 'http://localhost');
     try {
       if (req.method === 'GET' && url.pathname === '/salas') return responder(res, 200, SALAS);
-      if (req.method === 'GET' && url.pathname === '/reservas') return responder(res, 200, reservas);
+      if (req.method === 'GET' && url.pathname === '/reservas') {
+        const filtros = Object.fromEntries(['sala', 'data', 'responsavel', 'pagina', 'limite'].map((p) => [p, url.searchParams.get(p)]));
+        const resultado = listarReservas(reservas, filtros);
+        if (resultado.erro) return responder(res, resultado.status, { erro: resultado.erro });
+        return responder(res, 200, resultado.reservas, { 'x-total-count': String(resultado.total) });
+      }
       if (req.method === 'POST' && url.pathname === '/reservas') {
         const pedido = await lerJson(req);
         const resultado = criarReserva(reservas, pedido, agora());
@@ -24,8 +29,8 @@ export function criarApp({ agora = () => new Date() } = {}) {
   };
 }
 
-function responder(res, status, corpo) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+function responder(res, status, corpo, cabecalhos = {}) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...cabecalhos });
   res.end(JSON.stringify(corpo));
 }
 

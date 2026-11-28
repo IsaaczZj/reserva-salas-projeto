@@ -37,3 +37,40 @@ test('JSON inválido devolve 400', async () => {
   const resp = await fetch(`${base}/reservas`, { method: 'POST', body: '{isso não é json' });
   assert.equal(resp.status, 400);
 });
+
+async function reservar(sala, inicio, responsavel) {
+  const fim = new Date(new Date(inicio).getTime() + 3600_000).toISOString();
+  const resp = await fetch(`${base}/reservas`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sala, inicio, fim, responsavel }),
+  });
+  assert.equal(resp.status, 201);
+}
+
+test('CA-4 a CA-7: GET /reservas repassa os filtros da URL', async () => {
+  await reservar('lab-1', '2026-12-03T09:00:00-03:00', 'prof.carla');
+  await reservar('lab-2', '2026-12-03T09:00:00-03:00', 'prof.carla');
+  await reservar('lab-1', '2026-12-04T09:00:00-03:00', 'prof.davi');
+
+  const resp = await fetch(`${base}/reservas?sala=lab-1&data=2026-12-03&responsavel=Prof.Carla`);
+  assert.equal(resp.status, 200);
+  const lista = await resp.json();
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].sala, 'lab-1');
+  assert.equal(lista[0].responsavel, 'prof.carla');
+
+  assert.equal((await fetch(`${base}/reservas?sala=xyz`)).status, 404);
+  assert.equal((await fetch(`${base}/reservas?data=amanha`)).status, 400);
+});
+
+test('CA-8: GET /reservas pagina e devolve X-Total-Count', async () => {
+  const total = (await (await fetch(`${base}/reservas`)).json()).length;
+
+  const resp = await fetch(`${base}/reservas?pagina=1&limite=2`);
+  assert.equal(resp.status, 200);
+  assert.equal((await resp.json()).length, 2);
+  assert.equal(resp.headers.get('x-total-count'), String(total));
+
+  assert.equal((await fetch(`${base}/reservas?limite=101`)).status, 400);
+});

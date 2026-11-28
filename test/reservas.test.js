@@ -1,7 +1,7 @@
 // Testes das regras de reserva. Cada teste cita o critério de aceite (CA) da SPEC que ele prova.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarReserva } from '../src/reservas.js';
+import { criarReserva, listarReservas } from '../src/reservas.js';
 
 const AGORA = new Date('2026-12-01T08:00:00-03:00');
 const pedido = (extra = {}) => ({
@@ -52,6 +52,112 @@ test('CA-3: reserva que começa no passado devolve 400', () => {
     fim: '2026-12-01T10:00:00-03:00',
   }), AGORA);
   assert.equal(agoraMesmo.status, 201);
+});
+
+// Reservas já gravadas, como criarReserva devolve (datas em UTC). Usadas nos testes de consulta.
+const gravada = (id, sala, inicioBrasilia, responsavel = 'prof.ana') => {
+  const inicio = new Date(inicioBrasilia);
+  return { id, sala, inicio: inicio.toISOString(), fim: new Date(inicio.getTime() + 3600_000).toISOString(), responsavel };
+};
+const ids = (r) => r.reservas.map((x) => x.id);
+
+test('CA-4: filtrar por sala devolve só as reservas daquela sala', () => {
+  // Dado reservas no lab-1 e no auditório
+  const reservas = [
+    gravada(1, 'lab-1', '2026-12-01T14:00:00-03:00'),
+    gravada(2, 'auditorio', '2026-12-01T14:00:00-03:00'),
+    gravada(3, 'lab-1', '2026-12-02T14:00:00-03:00'),
+  ];
+  // Quando filtro pelo lab-1, então só vêm as do lab-1
+  const r = listarReservas(reservas, { sala: 'lab-1' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(ids(r), [1, 3]);
+
+  assert.deepEqual(ids(listarReservas(reservas, { sala: 'lab-2' })), []); // existe, sem reservas
+  assert.deepEqual(ids(listarReservas(reservas, {})), [1, 2, 3]); // sem filtro: todas
+  assert.deepEqual(ids(listarReservas(reservas, { sala: '' })), [1, 2, 3]); // vazio é ignorado
+  const inexistente = listarReservas(reservas, { sala: 'xyz' });
+  assert.equal(inexistente.status, 404);
+  assert.match(inexistente.erro, /Sala não encontrada/);
+});
+
+test('CA-5: filtrar por data devolve as reservas que começam no dia (-03:00)', () => {
+  // Dado reservas em dias diferentes, incluindo as bordas da meia-noite em Brasília
+  const reservas = [
+    gravada(1, 'lab-1', '2026-12-01T00:00:00-03:00'), // primeiro minuto do dia 01
+    gravada(2, 'lab-1', '2026-12-01T23:30:00-03:00'), // já é dia 02 em UTC, mas dia 01 em Brasília
+    gravada(3, 'lab-1', '2026-12-02T00:30:00-03:00'),
+    gravada(4, 'lab-1', '2026-11-30T23:59:00-03:00'),
+  ];
+  // Quando filtro pelo dia 01, então só vêm as que começam no dia 01 em Brasília
+  const r = listarReservas(reservas, { data: '2026-12-01' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(ids(r), [1, 2]);
+
+  for (const invalida of ['2026-13-01', '2026-02-30', '01/12/2026', 'amanha', '2026-12-1']) {
+    assert.equal(listarReservas(reservas, { data: invalida }).status, 400, invalida);
+  }
+});
+
+test('CA-6: filtrar por responsável compara sem diferenciar maiúsculas', () => {
+  // Dado reservas de pessoas diferentes
+  const reservas = [
+    gravada(1, 'lab-1', '2026-12-01T14:00:00-03:00', 'prof.ana'),
+    gravada(2, 'lab-1', '2026-12-01T16:00:00-03:00', 'prof.bruno'),
+    gravada(3, 'lab-2', '2026-12-01T14:00:00-03:00', 'Prof.Ana'),
+  ];
+  // Quando filtro por prof.ana, então vêm as dela, com qualquer caixa
+  const r = listarReservas(reservas, { responsavel: 'PROF.ANA' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(ids(r), [1, 3]);
+
+  assert.deepEqual(ids(listarReservas(reservas, { responsavel: 'prof.an' })), []); // sem busca parcial
+
+  // Uma reserva com responsável que não é texto (o POST aceita) não derruba o filtro
+  const comNumero = [...reservas, { ...gravada(4, 'lab-1', '2026-12-01T18:00:00-03:00'), responsavel: 123 }];
+  assert.deepEqual(ids(listarReservas(comNumero, { responsavel: 'prof.ana' })), [1, 3]);
+});
+
+test('CA-7: filtros combinados exigem todos ao mesmo tempo', () => {
+  // Dado reservas que atendem só parte dos filtros
+  const reservas = [
+    gravada(1, 'lab-1', '2026-12-01T14:00:00-03:00', 'prof.ana'), // atende tudo
+    gravada(2, 'lab-2', '2026-12-01T14:00:00-03:00', 'prof.ana'), // sala errada
+    gravada(3, 'lab-1', '2026-12-02T14:00:00-03:00', 'prof.ana'), // dia errado
+    gravada(4, 'lab-1', '2026-12-01T16:00:00-03:00', 'prof.bruno'), // responsável errado
+  ];
+  // Quando combino sala, data e responsável
+  const r = listarReservas(reservas, { sala: 'lab-1', data: '2026-12-01', responsavel: 'prof.ana' });
+  // Então só vem a que atende todos
+  assert.equal(r.status, 200);
+  assert.deepEqual(ids(r), [1]);
+});
+
+test('CA-8: paginação devolve a fatia pedida e o total filtrado', () => {
+  // Dado 25 reservas
+  const reservas = Array.from({ length: 25 }, (_, i) =>
+    gravada(i + 1, i % 2 ? 'lab-2' : 'lab-1', '2026-12-01T14:00:00-03:00'));
+  // Quando peço a página 2 com limite 10
+  const r = listarReservas(reservas, { pagina: '2', limite: '10' });
+  // Então vêm da 11ª à 20ª, e o total é 25
+  assert.equal(r.status, 200);
+  assert.deepEqual(ids(r), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.equal(r.total, 25);
+
+  assert.equal(listarReservas(reservas, {}).reservas.length, 25); // sem paginação: tudo
+  assert.deepEqual(ids(listarReservas(reservas, { pagina: '1' })), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); // limite padrão 10
+  assert.deepEqual(ids(listarReservas(reservas, { limite: '3' })), [1, 2, 3]); // página padrão 1
+  assert.deepEqual(ids(listarReservas(reservas, { pagina: '4', limite: '10' })), []); // depois do fim
+  assert.equal(listarReservas(reservas, { limite: '100' }).status, 200); // máximo aceito
+
+  // Paginação depois do filtro: 13 reservas no lab-1, página 2 de 10 tem 3
+  const filtrada = listarReservas(reservas, { sala: 'lab-1', pagina: '2', limite: '10' });
+  assert.deepEqual(ids(filtrada), [21, 23, 25]);
+  assert.equal(filtrada.total, 13);
+
+  for (const [pagina, limite] of [['0', '10'], ['1', '0'], ['1', '101'], ['-1', '10'], ['1.5', '10'], ['abc', '10'], ['1', '10abc']]) {
+    assert.equal(listarReservas(reservas, { pagina, limite }).status, 400, `pagina=${pagina} limite=${limite}`);
+  }
 });
 
 // Lab 3: escreva aqui os testes do CA-2 ANTES de mexer em src/reservas.js.
