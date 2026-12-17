@@ -297,6 +297,15 @@ test('SPEC-002 CA-2: quem não é o responsável recebe 403 sem ver o nome do do
   assert.equal(cancelarReserva(comNumero, '1', { responsavel: 123 }, AGORA).status, 204);
 });
 
+test('SPEC-002 CA-2: a dica do 403 leva o responsável enviado codificado para URL', () => {
+  // Dado a reserva 1, de prof.ana
+  // Quando alguém pede o cancelamento com um responsável que tem espaço e &
+  const r = cancelarReserva([reserva1()], '1', { responsavel: 'prof bruno&x' }, AGORA);
+  // Então o link da dica sai codificado e não quebra a URL
+  assert.equal(r.status, 403);
+  assert.match(r.erro, /GET \/reservas\?responsavel=prof%20bruno%26x/);
+});
+
 test('SPEC-002 CA-5: reserva que já começou devolve 409; no minuto do início ainda cancela', () => {
   // Dado a reserva 1 (14h às 16h do dia 02/12) e agora = 02/12 às 14:30
   const lista = [reserva1()];
