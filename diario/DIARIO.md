@@ -3,9 +3,9 @@
 Uma entrada por aula. Vale 20% da nota e é avaliado pela **honestidade**, não pela ausência de erro.
 Quem não registra o erro, repete o erro.
 
-- **Grupo:** <nomes>
-- **Tema do projeto:** <reserva-salas ou o tema do grupo>
-- **Ferramenta(s):** <Claude Code, Copilot, Gemini CLI…>
+- **Grupo:** José Isaac Pereira Medeiros
+- **Tema do projeto:** reserva-salas
+- **Ferramenta(s):** Claude Code (Claude Opus 5.5), com os subagentes `critico`, `planejador`, `construtor` e `revisor`
 
 ---
 
@@ -30,7 +30,7 @@ Quem não registra o erro, repete o erro.
 
 ---
 
-## Entrada 1 · Aula 1 · 2026-11-28 · CA-3 e desafio "Filtrar por sala" (rascunho do agente: revisar)
+## Entrada 1 · Aula 1 · 2026-11-28 · CA-3 e desafio "Filtrar por sala" (preenchido pelo agente a pedido do grupo)
 
 **O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
 1. `Quero o CA-3: reserva no passado é recusada. Proponha o plano e o teste.`
@@ -47,7 +47,7 @@ Quem não registra o erro, repete o erro.
 - Rodou um comando `sed` de substituição que não fazia nada (padrão com `\n` que nunca casa) antes de corrigir o arquivo de outro jeito. Não quebrou nada, mas foi um passo inútil.
 - O filtro por responsável quebrava com uma reserva cujo responsável não era texto. Por exemplo, `POST` com `"responsavel": 123` é aceito, e depois `GET /reservas?responsavel=prof.ana` devolvia 400 "JSON inválido". Quem pegou foi o subagente `revisor`; os 18 testes passavam. A correção entrou com teste antes (`String(r.responsavel)`).
 - O `catch` de `src/app.js` transforma qualquer exceção em 400 "JSON inválido", e foi isso que escondeu o bug acima. O problema já existia antes; fica para uma lição ou SPEC própria.
-- <completar: algum erro que o grupo percebeu> → virou a lição `docs/licoes/L-NN-….md`?
+- O pedido curto `faca isso` (commit e push) foi barrado pela checagem de permissões do Claude Code. Precisamos confirmar em palavras (`Sim, commit e PR`) → nenhuma lição; a regra é pedir com clareza o que pode sair da máquina.
 
 **O que nós decidimos (e o agente não podia decidir):**
 - O critério do filtro fica como CA-4 na SPEC-001, e sala inexistente devolve 404.
@@ -56,14 +56,14 @@ Quem não registra o erro, repete o erro.
 - A paginação usa `?pagina=&limite=`, a resposta continua sendo lista e o total vai no cabeçalho `X-Total-Count`.
 - Ampliar o desafio para data, responsável, filtros combinados e paginação.
 
-**Custo e tempo:** <custo da sessão> · <minutos>
+**Custo e tempo:** <colar o /cost da sessão> · ≈ 14 min de commits (12:48 a 13:02 UTC, PRs #1 e #2). O trabalho antes do primeiro commit (planejar, perguntar, revisar) não aparece no git
 
 **O que faríamos diferente:**
-- <completar>
+- Pedir testes com tipos inesperados (número, `null`, objeto) desde o começo. Quem pegou o bug do `responsavel: 123` foi o revisor, com os testes já verdes.
 
 ---
 
-## Entrada 2 · Aula 2 · 2026-11-28 · Desafio difícil "Crítico de SPEC" (rascunho do agente: revisar)
+## Entrada 2 · Aula 2 · 2026-11-28 · Desafio difícil "Crítico de SPEC" (preenchido pelo agente a pedido do grupo)
 
 **Critério do desafio (escrito antes de criar o subagente):**
 - **CR-1** · Dado a SPEC-002, em que o CA-1 depende de uma pergunta aberta (corpo no `DELETE`), quando rodo o `critico`,
@@ -91,8 +91,8 @@ Quem não registra o erro, repete o erro.
 
 **O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
 1. `faca o dificil` (desafio "Crítico de SPEC", com o pedido do slide: `Crie .claude/agents/critico.md no modelo do revisor.`)
-2. <completar>
-3. <completar>
+2. `faça o commit e abra o PR`
+3. (só dois prompts nesta entrada)
 
 **3 acertos do agente:**
 - Escreveu o critério (CR-1 a CR-4) antes de criar o subagente e testou contra duas SPECs reais com resultado esperado conhecido.
@@ -105,16 +105,17 @@ Quem não registra o erro, repete o erro.
 - O subagente novo não pode ser chamado na mesma sessão em que foi criado (`Agent type 'critico' not found`). As rodadas 1, 2 e 4 a 7 usaram um agente genérico lendo o `critico.md`. Só a rodada 3 usou o subagente de verdade.
 
 **O que nós decidimos (e o agente não podia decidir):**
-- <completar>
+- Fazer o desafio difícil da Aula 2 e aceitar que, na mesma sessão, o `critico` fosse testado por um agente genérico lendo o arquivo.
+- Abrir o PR #4 com a rubrica v2.
 
-**Custo e tempo:** <custo da sessão> · <minutos>
+**Custo e tempo:** <colar o /cost da sessão> · ≈ 6 min de commits (13:10 a 13:16 UTC, do PR #3 ao PR #4). O trabalho antes do primeiro commit (planejar, perguntar, revisar) não aparece no git
 
 **O que faríamos diferente:**
-- <completar>
+- Escrever a rubrica com critérios objetivos desde a primeira versão e rodar o agente duas vezes na mesma SPEC antes de confiar na nota.
 
 ---
 
-## Entrada 3 · Aula 3 · 2026-11-28 · Desafio difícil "Custo da revisão" (rascunho do agente: revisar)
+## Entrada 3 · Aula 3 · 2026-11-28 · Desafio difícil "Custo da revisão" (preenchido pelo agente a pedido do grupo)
 
 **Critério do desafio (escrito antes do código):**
 O workflow `revisao-ia.yml` passa a rodar `claude -p --output-format json`. O comentário do PR é montado por `scripts/comentario-revisao.js` a partir desse JSON.
@@ -134,20 +135,20 @@ O workflow `revisao-ia.yml` passa a rodar `claude -p --output-format json`. O co
 
 **O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
 1. `faca o difil` (desafio "Custo da revisão", com o pedido do slide: `Altere revisao-ia.yml para incluir o custo no comentário.`)
-2. <completar>
-3. <completar>
+2. `Commit e PR`
+3. (só dois prompts nesta entrada)
 
 **O que nós decidimos (e o agente não podia decidir):**
-- <completar: por exemplo, configurar ou não a ANTHROPIC_API_KEY e o limite de gasto>
+- Fazer o desafio sem a `ANTHROPIC_API_KEY` configurada: a revisão por IA continua pulada até o grupo decidir cadastrar a chave e o limite de gasto.
 
-**Custo e tempo:** <custo da sessão> · <minutos>
+**Custo e tempo:** <colar o /cost da sessão> · ≈ 5 min de commits (13:22 a 13:27 UTC, do PR #5 ao PR #6). O trabalho antes do primeiro commit (planejar, perguntar, revisar) não aparece no git
 
 **O que faríamos diferente:**
-- <completar>
+- Configurar a `ANTHROPIC_API_KEY` (com limite de gasto) antes de mexer no workflow, para testar o custo com o JSON real, e não só com dados de exemplo.
 
 ---
 
-## Entrada 4 · Aula 4 · 2026-11-28 · Lab 4: a SPEC-002 pela mini-fábrica (rascunho do agente: revisar)
+## Entrada 4 · Aula 4 · 2026-11-28 · Lab 4: a SPEC-002 pela mini-fábrica (preenchido pelo agente a pedido do grupo)
 
 **O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
 1. `faca o lab 4` (com os slides dos 6 passos)
@@ -181,14 +182,14 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 - Aprovar o plano do planejador com os padrões propostos.
 - Aplicar a L-01 como regra (etapa `critica` no fluxo).
 
-**Custo e tempo:** <custo da sessão> · <minutos>
+**Custo e tempo:** <colar o /cost da sessão> · ≈ 22 min de commits (13:28 a 13:50 UTC, PR #7). O trabalho antes do primeiro commit (planejar, perguntar, revisar) não aparece no git
 
 **O que faríamos diferente:**
-- <completar>
+- Passar a SPEC pelo `critico` antes do planejador (virou a regra da L-01) e aprovar o plano lendo os dados de cada teste, sem deixar "…" passar (L-03).
 
 ---
 
-## Entrada 5 · Aula 4 · 2026-12-17 · Desafios da Aula 4 (rascunho do agente: revisar)
+## Entrada 5 · Aula 4 · 2026-12-17 · Desafios da Aula 4 (preenchido pelo agente a pedido do grupo)
 
 **O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
 1. `Fazer os três` (desafios fácil, médio e difícil da Aula 4)
@@ -216,19 +217,19 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 - A secretaria se identifica por um token em variável de ambiente (`TOKEN_SECRETARIA`), o 409 vale também para ela, e o critério fica como CA-7 na SPEC-002.
 - A ordem do merge: o card B primeiro.
 
-**Custo e tempo:** <custo da sessão> · <minutos>
+**Custo e tempo:** <colar o /cost da sessão> · ≈ 14 min de commits (22:33 a 22:47 UTC, PRs #8, #9 e #10). O trabalho antes do primeiro commit (planejar, perguntar, revisar) não aparece no git
 
 **O que faríamos diferente:**
-- <completar>
+- Fazer o merge na ordem combinada e conferir o estado do PR no GitHub antes de avisar. O revisor compara sempre com `origin/main` depois de um `git fetch`.
 
 ---
 
-## Entrada 6 · Aula 1 (desafios) · 2026-12-17 · "Mensagem que ajuda" e "Duração máxima" (rascunho do agente: revisar)
+## Entrada 6 · Aula 1 (desafios) · 2026-12-17 · "Mensagem que ajuda" e "Duração máxima" (preenchido pelo agente a pedido do grupo)
 
 **O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
 1. `faca os desafios opcionais do lab 1, facil e dificil`
 2. Decisões do dono: exatamente 4h é aceito, mais de 4h recebe 400, e o plano foi aprovado
-3. <completar>
+3. `Sim, faça o merge`
 
 **Resultado:**
 - **Fácil:** o CA-3 foi ampliado. A mensagem diz `agora são 01/12/2026 08:00 (horário de Brasília)` e pede um início a partir desse horário.
@@ -242,7 +243,7 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 **O que nós decidimos (e o agente não podia decidir):**
 - A borda: exatamente 4 horas é aceito. O status da reserva longa demais: 400.
 
-**Custo e tempo:** <custo da sessão> · <minutos>
+**Custo e tempo:** <colar o /cost da sessão> · ≈ 3 min de commits (22:51 a 22:54 UTC, PR #11). O trabalho antes do primeiro commit (planejar, perguntar, revisar) não aparece no git
 
 **O que faríamos diferente:**
-- <completar>
+- Escrever a ordem das validações como critério explícito, com teste, desde o início. O revisor bloqueou justamente por falta do teste "duração antes do conflito".
