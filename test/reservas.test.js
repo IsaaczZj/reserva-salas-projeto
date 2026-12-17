@@ -466,3 +466,34 @@ test('CA-9: reserva com mais de 4 horas devolve 400; exatamente 4 horas é aceit
   assert.equal(longaEmConflito.status, 400);
   assert.match(longaEmConflito.erro, /4 horas/);
 });
+
+// CA-10 (SPEC-001): teste proposto no desafio médio do Lab 3 ("proponha o critério e o teste, não implemente").
+// Fica como todo: o node:test mostra o resultado, mas não quebra a suíte. Quem implementar tira o { todo }.
+test('CA-10: mais pessoas que a capacidade da sala devolve 400; exatamente a capacidade é aceita', {
+  todo: 'aguarda implementação (SPEC-001 CA-10)',
+}, () => {
+  // Dado o lab-1 (capacidade 30) livre e AGORA = 2026-12-01 08:00
+  // Quando peço o lab-1 das 14:00 às 16:00 para 31 pessoas
+  const cheia = criarReserva([], pedido({ pessoas: 31 }), AGORA);
+  // Então recebo 400, e a mensagem cita a capacidade, as pessoas pedidas e uma sala que caiba
+  assert.equal(cheia.status, 400);
+  assert.equal(cheia.reserva, undefined);
+  assert.match(cheia.erro, /30/);
+  assert.match(cheia.erro, /31/);
+  assert.match(cheia.erro, /auditorio/);
+
+  // Borda: exatamente a capacidade é aceita e fica guardada na reserva
+  const exata = criarReserva([], pedido({ pessoas: 30 }), AGORA);
+  assert.equal(exata.status, 201);
+  assert.equal(exata.reserva.pessoas, 30);
+
+  // Sem o campo, a reserva segue como hoje
+  assert.equal(criarReserva([], pedido(), AGORA).status, 201);
+
+  // Valor que não é inteiro a partir de 1 recebe 400 citando o campo
+  for (const pessoas of [0, -1, 2.5, 'trinta']) {
+    const r = criarReserva([], pedido({ pessoas }), AGORA);
+    assert.equal(r.status, 400, `pessoas: ${JSON.stringify(pessoas)}`);
+    assert.match(r.erro, /pessoas/);
+  }
+});
