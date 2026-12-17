@@ -220,3 +220,29 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 
 **O que faríamos diferente:**
 - <completar>
+
+---
+
+## Entrada 6 · Aula 1 (desafios) · 2026-12-17 · "Mensagem que ajuda" e "Duração máxima" (rascunho do agente: revisar)
+
+**O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
+1. `faca os desafios opcionais do lab 1, facil e dificil`
+2. Decisões do dono: exatamente 4h é aceito, mais de 4h recebe 400, e o plano foi aprovado
+3. <completar>
+
+**Resultado:**
+- **Fácil:** o CA-3 foi ampliado. A mensagem diz `agora são 01/12/2026 08:00 (horário de Brasília)` e pede um início a partir desse horário.
+- **Difícil:** o CA-9 é novo. Mais de 4 horas recebe 400, e a mensagem mostra a duração pedida (`4h01`). Exatamente 4h é aceito. A duração é conferida antes do passado e do conflito.
+- **Fluxo:** critérios na SPEC-001 → `critico` (PRONTA PARA PLANEJAR, nota **10**) → teste vermelho de cada um → código mínimo → `revisor`. Fechou com 45 de 45 testes.
+
+**Erros do agente (com evidência):**
+- **Primeiro bloqueio do revisor:** o comentário do teste dizia que a duração vinha "antes do conflito", mas nenhum teste conferia isso. Acrescentamos o caso, e uma cópia do código com a ordem trocada fez esse teste falhar, o que prova que ele prende a regra.
+- **Segundo achado do revisor:** `Math.round` em minutos deixava passar 4h00min20s. A comparação passou a usar a duração exata em milissegundos, com teste antes.
+
+**O que nós decidimos (e o agente não podia decidir):**
+- A borda: exatamente 4 horas é aceito. O status da reserva longa demais: 400.
+
+**Custo e tempo:** <custo da sessão> · <minutos>
+
+**O que faríamos diferente:**
+- <completar>
