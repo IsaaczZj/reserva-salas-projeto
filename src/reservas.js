@@ -26,8 +26,8 @@ export function criarReserva(reservas, pedido, agora = new Date(), ultimoId = 0)
   }
   if (fim <= inicio) return { status: 400, erro: 'O fim precisa ser depois do início' };
   // CA-9 (SPEC-001): mais de 4 horas é recusado; exatamente 4 horas é aceito.
-  const minutos = Math.round((fim - inicio) / 60_000);
-  if (minutos > DURACAO_MAXIMA_MIN) {
+  if (fim - inicio > DURACAO_MAXIMA_MIN * 60_000) {
+    const minutos = Math.ceil((fim - inicio) / 60_000); // só para o texto: 4h00min20s aparece como 4h01
     const duracao = `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, '0')}`;
     return {
       status: 400,
