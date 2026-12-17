@@ -1,6 +1,6 @@
 # SPEC-002 · Cancelar reserva
 
-- **Situação:** aprovada em 28/11/2026
+- **Situação:** aprovada em 28/11/2026 · CA-2 ampliado em 17/12/2026 (link da dica codificado, achado do revisor no PR #7)
 - **Dono:** coordenação do curso
 
 ## Problema
