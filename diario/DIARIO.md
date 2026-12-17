@@ -260,7 +260,7 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 **Resultado:**
 - **Fácil:** SPEC-003, `GET /agenda?data=`, com todas as salas na ordem de `src/salas.js` (a livre com `[]`), as reservas ordenadas pelo início e a borda do dia em `-03:00`. Três critérios e quatro itens fora de escopo.
 - **Médio:** SPEC-004, `POST /series`, com 5 casos de borda (conflito no meio, feriado, fuso, cancelar a série, tamanho), cada um com a decisão tomada, e 9 itens fora de escopo. Sem código, como pede o desafio.
-- **Fluxo:** SPEC → `critico` → perguntas ao dono → SPEC corrigida → `critico` de novo. Primeira rodada: SPEC-003 nota **9**, SPEC-004 nota **4** (VOLTA PARA O DONO: a rota, o limite e o campo `serie` ainda não estavam decididos).
+- **Fluxo:** SPEC → `critico` → perguntas ao dono → SPEC corrigida → `critico` de novo. Primeira rodada: SPEC-003 nota **9**, SPEC-004 nota **4** (VOLTA PARA O DONO: a rota, o limite e o campo `serie` ainda não estavam decididos). Segunda rodada, depois das decisões: SPEC-003 nota **9** e SPEC-004 nota **8**, as duas PRONTAS PARA PLANEJAR. O ponto que falta nas duas é a evidência do Problema, que depende de medir com a secretaria. Na SPEC-004, o CA-4 ainda foi dividido em CA-4a a CA-4c, como o `critico` sugeriu.
 
 **Erros do agente (com evidência):**
 - **Evidência inventada:** na correção da SPEC-003, o agente escreveu "3 e-mails no último mês" no Problema, para cumprir a sugestão do `critico`. Ninguém mediu isso. O número saiu antes do commit e ficou como "falta medir com a secretaria".

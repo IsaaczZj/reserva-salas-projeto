@@ -31,13 +31,17 @@ O pedido é `POST /series` com `{ "sala", "inicio", "fim", "responsavel", "seman
   a mensagem cita o campo `semanas`, o valor recebido (quando houver) e o intervalo aceito, `1 a 20`, e nenhuma
   reserva é criada. Bordas: com `semanas: 20`, recebe 201 com 20 reservas, a última em 2027-04-13 das 14:00 às 16:00;
   com `semanas: 1`, recebe 201 com uma lista de 1 reserva.
-- **CA-4** · Cada semana segue as regras da SPEC-001, e um erro em qualquer uma recusa a série inteira:
-  - com `agora` = 2026-12-01T15:00-03:00, a série do CA-1 recebe 400 com a mensagem do CA-3 da SPEC-001
-    (cita `01/12/2026 15:00`), e nenhuma reserva é criada;
-  - com `agora` = 2026-12-01T14:00-03:00, exatamente o início da primeira semana, a série é criada (201);
-  - com `fim` 2026-12-01T18:01-03:00, a série recebe 400 com a mensagem do CA-9 da SPEC-001 (`4h01`).
-  Ordem das validações: campos obrigatórios (inclusive `semanas`) → sala (404) → datas → fim depois do início →
-  `semanas` válido (CA-3) → duração (CA-9) → passado (CA-3 da SPEC-001) → conflito em qualquer semana (CA-2).
+Cada semana segue as regras da SPEC-001, e um erro em qualquer uma recusa a série inteira (CA-4a a CA-4c).
+- **CA-4a** · Dado o lab-1 livre e `agora` = 2026-12-01T15:00-03:00, quando prof.ana pede a série do CA-1, então recebe 400
+  com a mensagem do CA-3 da SPEC-001, que cita `01/12/2026 15:00`, e `GET /reservas` devolve `[]`.
+  Borda: com `agora` = 2026-12-01T14:00-03:00, exatamente o início da primeira semana, recebe 201 com 4 reservas.
+- **CA-4b** · Dado o lab-1 livre, quando prof.ana pede a série do CA-1 com `fim` 2026-12-01T18:01-03:00, então recebe 400
+  com a mensagem do CA-9 da SPEC-001 (`4h01`), e `GET /reservas` devolve `[]`.
+- **CA-4c** · Dado um pedido com mais de um erro, quando ele chega a `POST /series`, então só o primeiro erro desta ordem
+  é respondido: campos obrigatórios (`sala`, `inicio`, `fim`, `responsavel`) → sala (404) → datas → fim depois do início →
+  `semanas` (CA-3) → duração (CA-9) → passado (CA-3 da SPEC-001) → conflito em qualquer semana (CA-2).
+  Exemplo: sala `xyz` com `semanas: 0` recebe 404. Faltando `semanas`, ou com `semanas: 0`, a mensagem é a do CA-3,
+  com o intervalo `1 a 20`, e não a mensagem genérica de campos obrigatórios.
 - **CA-5** · Dado o lab-1 livre, quando prof.ana pede a série de `inicio` 2026-12-29T14:00-03:00 a 2026-12-29T16:00-03:00
   com `"semanas": 2`, então recebe 201 com as reservas de 29/12/2026 e de 05/01/2027, ambas das 14:00 às 16:00:
   a série cruza a virada do ano somando 7 dias corridos em `-03:00`.
