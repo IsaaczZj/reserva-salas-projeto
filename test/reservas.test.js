@@ -418,3 +418,17 @@ test('SPEC-002 CA-7: token errado, ausente ou vazio segue as regras do CA-2 e do
     assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, AGORA, acesso).status, 204, nome);
   }
 });
+
+test('CA-3: a mensagem do passado diz a hora atual em Brasília e o que fazer', () => {
+  // Dado o horário atual (AGORA = 2026-12-01 08:00)
+  // Quando peço uma reserva que começou às 07:00
+  const r = criarReserva([], pedido({
+    inicio: '2026-12-01T07:00:00-03:00',
+    fim: '2026-12-01T09:00:00-03:00',
+  }), AGORA);
+  // Então a mensagem diz a hora atual e pede um início a partir dela (skill mensagem-de-erro)
+  assert.equal(r.status, 400);
+  assert.match(r.erro, /01\/12\/2026 08:00/);
+  assert.match(r.erro, /horário de Brasília/);
+  assert.match(r.erro, /início a partir/);
+});

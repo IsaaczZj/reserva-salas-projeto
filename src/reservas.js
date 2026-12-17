@@ -26,7 +26,13 @@ export function criarReserva(reservas, pedido, agora = new Date(), ultimoId = 0)
   if (fim <= inicio) return { status: 400, erro: 'O fim precisa ser depois do início' };
 
   // CA-3 (SPEC-001): só é passado se inicio < agora; começar exatamente agora é permitido.
-  if (inicio < agora) return { status: 400, erro: 'A reserva não pode começar no passado' };
+  if (inicio < agora) {
+    return {
+      status: 400,
+      erro: `A reserva não pode começar no passado: agora são ${dataHoraEmBrasilia(agora)} (horário de Brasília). ` +
+        'Escolha um início a partir desse horário.',
+    };
+  }
   // CA-2 (SPEC-001): na mesma sala, intervalos que se cruzam conflitam; encostar (fim == início) não conflita.
   const conflito = reservas.find((r) =>
     r.sala === pedido.sala && inicio < new Date(r.fim) && new Date(r.inicio) < fim);
@@ -151,4 +157,11 @@ function horarioEmBrasilia({ inicio, fim }) {
   const [dia, horaInicio] = [local(inicio).slice(0, 10), local(inicio).slice(11, 16)];
   const [ano, mes, d] = dia.split('-');
   return `em ${d}/${mes}/${ano} das ${horaInicio} às ${local(fim).slice(11, 16)}`;
+}
+
+// "01/12/2026 08:00", no horário de Brasília (CA-3 da SPEC-001).
+function dataHoraEmBrasilia(data) {
+  const local = new Date(new Date(data).getTime() + FUSO_BRASILIA_MS).toISOString();
+  const [ano, mes, dia] = local.slice(0, 10).split('-');
+  return `${dia}/${mes}/${ano} ${local.slice(11, 16)}`;
 }
