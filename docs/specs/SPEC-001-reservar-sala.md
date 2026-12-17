@@ -1,6 +1,6 @@
 # SPEC-001 · Reservar sala
 
-- **Situação:** aprovada · CA-1 a CA-8 prontos · CA-3 ampliado e CA-9 aprovados com as decisões do dono em 17/12/2026 (desafios do Lab 1)
+- **Situação:** aprovada · CA-1 a CA-8 prontos · CA-3 ampliado e CA-9 aprovados com as decisões do dono em 17/12/2026 (desafios do Lab 1) · CA-10 aprovado, ainda não implementado
 - **Dono:** coordenação do curso
 
 ## Problema
@@ -22,6 +22,11 @@ Professores (fazem a reserva) e secretaria (consulta a agenda). Cerca de 80 prof
   a 2026-12-01T18:01-03:00 (4h01), então recebo 400, e a mensagem diz que a duração máxima é de 4 horas e mostra
   a duração pedida (`4h01`). Borda: de 14:00 a 18:00 (exatamente 4h), a reserva é criada (201).
   A duração é conferida logo depois de "fim antes do início", antes do passado (CA-3) e do conflito (CA-2).
+- **CA-10** · Dado o lab-1 (capacidade 30) livre e `agora` = 2026-12-01T08:00-03:00, quando peço o lab-1 de
+  2026-12-01T14:00-03:00 a 2026-12-01T16:00-03:00 com `"pessoas": 31`, então recebo 400, e a mensagem cita a capacidade (`30`),
+  as pessoas pedidas (`31`) e sugere uma sala que caiba (`auditorio`, capacidade 120). Borda: com `"pessoas": 30`,
+  a reserva é criada (201) e guarda `pessoas: 30`. Sem o campo `pessoas`, a reserva segue como hoje (201).
+  `pessoas` que não é inteiro a partir de 1 (`0`, `-1`, `2.5`, `"trinta"`) recebe 400 citando o campo.
 
 ### Consultar reservas (`GET /reservas`)
 Sem parâmetros, devolve todas as reservas, em ordem de criação. Parâmetro vazio (`?sala=`) é ignorado.
@@ -50,3 +55,9 @@ Na consulta: busca parcial por texto, intervalo de datas, ordenação escolhida 
 - Fuso horário: todas as datas em ISO 8601 com fuso (ex.: `-03:00`).
 - Reserva que começa agora, neste minuto, é passado? (Decidido: só é passado se `inicio < agora`.)
 - Duração máxima (decidido em 17/12/2026): mais de 4 horas é recusado com 400; exatamente 4 horas é aceito.
+- Capacidade (decidido em 17/12/2026): o campo `pessoas` é opcional; acima da capacidade da sala dá 400; exatamente a capacidade é aceito.
+  CA-10 só tem critério e teste proposto (desafio médio do Lab 3: "não implemente"); a implementação é uma entrega futura.
+  O teste proposto está em `test/reservas.test.js`, marcado como `todo` ("CA-10"): roda, aparece no relatório e não quebra o `npm test`.
+- **Perguntas abertas do CA-10** (bloqueiam só a implementação dele): que sala sugerir quando a lotação cabe em mais de uma
+  (ex.: a menor que caiba?) e o que responder quando não cabe em nenhuma (`"pessoas": 121`); em que ponto da ordem de
+  validação entra `pessoas` (antes ou depois da duração, do passado e do conflito).

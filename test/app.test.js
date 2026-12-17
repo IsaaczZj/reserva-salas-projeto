@@ -303,3 +303,30 @@ test('SPEC-002 CA-7: DELETE com token errado, sem a variável ou com ela vazia s
   const { id } = await criarReservaEm(base);
   assert.equal((await cancelar(base, id, { responsavel: 'prof.bruno' })).status, 403);
 });
+
+test('CA-2: POST /reservas com horário sobreposto devolve 409 de ponta a ponta', async (t) => {
+  // Dado um servidor isolado com uma reserva no lab-1 das 14h às 16h do dia 02/12
+  const { base, fechar } = await servidorNovo();
+  t.after(fechar);
+  await criarReservaEm(base);
+  // Quando outra pessoa pede o lab-1 das 15h às 17h pela API
+  const resp = await fetch(`${base}/reservas`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sala: 'lab-1',
+      inicio: '2026-12-02T15:00:00-03:00',
+      fim: '2026-12-02T17:00:00-03:00',
+      responsavel: 'prof.bruno',
+    }),
+  });
+  // Então recebe 409 com a mensagem do conflito, e a agenda continua com uma reserva só
+  assert.equal(resp.status, 409);
+  assert.match((await resp.json()).erro, /Conflito de horário/);
+  const lista = await (await fetch(`${base}/reservas`)).json();
+  assert.equal(lista.length, 1);
+
+  // Bordas pela API: horário encostado e outra sala são criados (201)
+  await criarReservaEm(base, { inicio: '2026-12-02T16:00:00-03:00', fim: '2026-12-02T18:00:00-03:00', responsavel: 'prof.bruno' });
+  await criarReservaEm(base, { sala: 'lab-2', responsavel: 'prof.bruno' });
+});
