@@ -12,6 +12,7 @@ Especificações em `docs/specs/`. **Nenhum código sem SPEC; nenhum critério s
 - Testes: `npm test` (usa `node:test`, nativo do Node)
 - Rodar: `npm start` e abrir http://localhost:3000/salas
 - Procurar segredo nos arquivos: `npm run segredos`
+- Secretaria (SPEC-002 CA-7): defina TOKEN_SECRETARIA no ambiente antes de npm start; sem ela, ou vazia, ninguém é secretaria.
 
 ## Estrutura
 - `src/reservas.js`: regras de negócio, funções puras (recebem `agora` como parâmetro)
