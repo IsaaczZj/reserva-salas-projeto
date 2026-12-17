@@ -452,4 +452,13 @@ test('CA-9: reserva com mais de 4 horas devolve 400; exatamente 4 horas é aceit
     fim: '2026-12-01T07:00:00-03:00',
   }), AGORA);
   assert.match(longaNoPassado.erro, /4 horas/);
+
+  // Com uma reserva no lab-1 das 14h às 16h, um pedido longo e conflitante (15:00 às 19:01) recebe 400, não 409
+  const longaEmConflito = criarReserva(existente(), pedido({
+    inicio: '2026-12-01T15:00:00-03:00',
+    fim: '2026-12-01T19:01:00-03:00',
+    responsavel: 'prof.bruno',
+  }), AGORA);
+  assert.equal(longaEmConflito.status, 400);
+  assert.match(longaEmConflito.erro, /4 horas/);
 });
