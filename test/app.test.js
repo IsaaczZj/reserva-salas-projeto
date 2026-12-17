@@ -76,10 +76,10 @@ test('CA-8: GET /reservas pagina e devolve X-Total-Count', async () => {
 });
 
 // SPEC-002: cada teste sobe o seu próprio servidor, com a lista vazia e um relógio que o teste pode trocar.
-// Quem chama fecha o servidor com t.after(fechar).
-async function servidorNovo() {
+// Quem chama fecha o servidor com t.after(fechar). `tokenSecretaria` é o token do servidor (SPEC-002 CA-7).
+async function servidorNovo({ tokenSecretaria } = {}) {
   const relogio = { agora: new Date('2026-12-01T08:00:00-03:00') };
-  const servidor = createServer(criarApp({ agora: () => relogio.agora }));
+  const servidor = createServer(criarApp({ agora: () => relogio.agora, tokenSecretaria }));
   await new Promise((ok) => servidor.listen(0, ok));
   return {
     base: `http://localhost:${servidor.address().port}`,
@@ -115,6 +115,28 @@ async function idsEm(base) {
   const resp = await fetch(`${base}/reservas`);
   assert.equal(resp.status, 200);
   return (await resp.json()).map((r) => r.id);
+}
+
+// SPEC-002 CA-7: o token chega ao servidor por parâmetro; nenhum teste lê process.env.
+const TOKEN_TESTE = 'token-de-teste-secretaria'; // valor de teste, não é o token real
+
+// DELETE /reservas/{id} sempre com o cabeçalho X-Token-Secretaria; sem `corpo`, o pedido vai sem corpo nenhum.
+function cancelarComToken(base, id, token, corpo) {
+  const headers = { 'x-token-secretaria': token };
+  if (corpo === undefined) return fetch(`${base}/reservas/${id}`, { method: 'DELETE', headers });
+  return fetch(`${base}/reservas/${id}`, {
+    method: 'DELETE',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+}
+
+// Lê o corpo e confere que nem ele nem os cabeçalhos da resposta repetem o token.
+async function textoSemToken(resp) {
+  const texto = await resp.text();
+  assert.ok(!texto.includes(TOKEN_TESTE), 'o corpo repete o token');
+  for (const valor of resp.headers.values()) assert.ok(!valor.includes(TOKEN_TESTE), 'um cabeçalho repete o token');
+  return texto;
 }
 
 test('SPEC-002 CA-1: DELETE /reservas/1 devolve 204 sem corpo e GET /reservas não traz o id 1', async (t) => {
@@ -218,4 +240,66 @@ test('SPEC-002 CA-6: POST /reservas depois de um DELETE nunca repete um id já u
   assert.ok(![a.id, b.id].includes(c.id), `id ${c.id} já foi usado`);
   const lista = await idsEm(base);
   assert.equal(new Set(lista).size, lista.length, `ids repetidos em GET /reservas: ${lista}`);
+});
+
+test('SPEC-002 CA-7: DELETE com X-Token-Secretaria válido devolve 204 sem responsavel; reserva começada devolve 409', async (t) => {
+  const { base, relogio, fechar } = await servidorNovo({ tokenSecretaria: TOKEN_TESTE });
+  t.after(fechar);
+  // Dado a reserva 1, de prof.ana, e outra no lab-2
+  const a = await criarReservaEm(base);
+  assert.equal(a.id, 1);
+  const b = await criarReservaEm(base, { sala: 'lab-2' });
+
+  // Quando a secretaria pede DELETE sem corpo, então recebe 204 sem corpo e a reserva sai
+  const semCorpo = await cancelarComToken(base, a.id, TOKEN_TESTE);
+  assert.equal(semCorpo.status, 204);
+  assert.equal(await textoSemToken(semCorpo), '');
+  assert.ok(!(await idsEm(base)).includes(a.id));
+
+  // Quando o corpo traz outro nome, também cancela
+  assert.equal((await cancelarComToken(base, b.id, TOKEN_TESTE, { responsavel: 'prof.bruno' })).status, 204);
+  assert.ok(!(await idsEm(base)).includes(b.id));
+
+  // Reserva que já começou: 409 também para a secretaria, e a reserva continua
+  const c = await criarReservaEm(base, { sala: 'auditorio' });
+  relogio.agora = new Date('2026-12-02T14:30:00-03:00');
+  const comecou = await cancelarComToken(base, c.id, TOKEN_TESTE);
+  assert.equal(comecou.status, 409);
+  assert.match(JSON.parse(await textoSemToken(comecou)).erro, /já começou/);
+  assert.ok((await idsEm(base)).includes(c.id));
+
+  // Id que não existe: 404 com a mensagem da regra
+  const naoExiste = await cancelarComToken(base, 99, TOKEN_TESTE);
+  assert.equal(naoExiste.status, 404);
+  assert.match(JSON.parse(await textoSemToken(naoExiste)).erro, /GET \/reservas/);
+});
+
+test('SPEC-002 CA-7: DELETE com token errado, sem a variável ou com ela vazia segue o CA-2 e o CA-4', async (t) => {
+  const casos = [
+    ['token errado', TOKEN_TESTE, 'token-errado'],
+    ['sem a variável', undefined, TOKEN_TESTE],
+    ['variável vazia e cabeçalho vazio', '', ''],
+  ];
+  for (const [nome, tokenSecretaria, cabecalho] of casos) {
+    const { base, fechar } = await servidorNovo({ tokenSecretaria });
+    t.after(fechar);
+    // Dado a reserva 1, de prof.ana
+    const { id } = await criarReservaEm(base);
+    // Quando prof.bruno pede com esse cabeçalho: 403 (CA-2)
+    const outro = await cancelarComToken(base, id, cabecalho, { responsavel: 'prof.bruno' });
+    assert.equal(outro.status, 403, nome);
+    await textoSemToken(outro);
+    // Quando vem sem corpo: 400 que cita o campo (CA-4)
+    const semCorpo = await cancelarComToken(base, id, cabecalho);
+    assert.equal(semCorpo.status, 400, nome);
+    assert.match(JSON.parse(await textoSemToken(semCorpo)).erro, /responsavel/, nome);
+    // E a reserva continua
+    assert.ok((await idsEm(base)).includes(id), nome);
+  }
+
+  // Servidor com token, pedido sem o cabeçalho: segue o CA-2
+  const { base, fechar } = await servidorNovo({ tokenSecretaria: TOKEN_TESTE });
+  t.after(fechar);
+  const { id } = await criarReservaEm(base);
+  assert.equal((await cancelar(base, id, { responsavel: 'prof.bruno' })).status, 403);
 });
