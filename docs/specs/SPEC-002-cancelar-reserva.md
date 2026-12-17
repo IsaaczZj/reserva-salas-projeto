@@ -1,6 +1,6 @@
 # SPEC-002 · Cancelar reserva
 
-- **Situação:** aprovada em 28/11/2026
+- **Situação:** aprovada em 28/11/2026 · CA-7 (secretaria) aprovado com as decisões do dono em 17/12/2026
 - **Dono:** coordenação do curso
 
 ## Problema
@@ -11,7 +11,8 @@ por e-mail, que é o problema que a SPEC-001 quis acabar.
 
 ## Quem usa
 Professores, que cancelam as próprias reservas. São cerca de 80, e cancelam algumas vezes por semestre, perto de feriado e de mudança de calendário.
-A secretaria só vê o efeito: o horário volta a aparecer livre na agenda.
+A secretaria (1 a 2 pessoas) cancela qualquer reserva quando o professor não consegue, pelo CA-7,
+e vê o efeito: o horário volta a aparecer livre na agenda.
 
 ## Critérios de aceite
 O cancelamento é `DELETE /reservas/{id}`, com o corpo JSON `{ "responsavel": "prof.ana" }`.
@@ -41,11 +42,19 @@ As mensagens de erro seguem a skill `mensagem-de-erro`: dizem o que aconteceu e 
   então a reserva é criada (201), sem o 409 do CA-2 da SPEC-001, e recebe um id que nunca foi usado,
   nem pela reserva cancelada. Vale também quando a reserva cancelada era a última criada.
 
-**Ordem dos erros** quando há mais de um problema: 404 → 400 → 403 → 409.
+- **CA-7** · Dado a reserva 1 e o servidor com a variável de ambiente `TOKEN_SECRETARIA` definida, quando a secretaria pede
+  `DELETE /reservas/1` com o cabeçalho `X-Token-Secretaria` igual a esse valor, então recebe 204 e a reserva 1 sai de
+  `GET /reservas`, **sem precisar** de `responsavel` no corpo, mesmo que o corpo traga outro nome.
+  - Com a reserva já começada (`agora` = 2026-12-02T14:30-03:00), a secretaria recebe 409, como no CA-5: o 409 vale para todos.
+  - Com o cabeçalho errado, ou sem a variável `TOKEN_SECRETARIA` no servidor, o pedido segue as regras do CA-2 e do CA-4
+    (prof.bruno com token errado recebe 403; sem `responsavel`, 400).
+  - `TOKEN_SECRETARIA` vazia conta como "sem a variável": um cabeçalho vazio nunca dá acesso de secretaria.
+  - Nenhuma resposta repete o token.
+
+**Ordem dos erros** quando há mais de um problema: 404 → 400 → 403 → 409. A secretaria com token válido pula o 400 e o 403.
 Ex.: prof.bruno pedindo para cancelar uma reserva que já começou recebe 403.
 
 ## Fora de escopo
-- A secretaria cancelar a reserva de qualquer pessoa (é o desafio "Secretaria cancela", da Aula 4).
 - Login de verdade. Até existir, quem informa o `responsavel` é quem pede, e o sistema confia nele.
 - Motivo do cancelamento, histórico de reservas canceladas e desfazer um cancelamento.
 - Cancelar várias reservas de uma vez ou uma série recorrente.
@@ -57,6 +66,10 @@ Ex.: prof.bruno pedindo para cancelar uma reserva que já começou recebe 403.
   `"responsavel": "prof.ana"` cancele a reserva dela. O 403 protege contra engano, não contra má-fé.
 - **Canal do responsável (decidido em 28/11/2026):** corpo JSON no `DELETE`, como no `POST`.
 - **Ordem dos erros (decidido em 28/11/2026):** 404 → 400 → 403 → 409.
+- **Secretaria (decidido em 17/12/2026):** é identificada pelo cabeçalho `X-Token-Secretaria`, comparado com a variável
+  de ambiente `TOKEN_SECRETARIA`. O token nunca fica no código nem no repositório. Sem a variável, ou com ela vazia, ninguém é secretaria.
+  O 409 de reserva já começada vale também para ela.
+- **Token vazado:** quem tiver o token cancela qualquer reserva. Até existir login, a troca do token é manual.
 - **Ids repetidos:** hoje `criarReserva` usa `reservas.length + 1` como id. Depois de um cancelamento, isso
   devolveria um id que já existe. O CA-6 obriga a corrigir isso.
 - **Apagar ou marcar:** a reserva cancelada sai da lista, sem guardar histórico. Se a secretaria precisar de
