@@ -107,7 +107,7 @@ export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
     return {
       status: 403,
       erro: `Só o responsável pela reserva ${reserva.id} pode cancelá-la, e ela não está no nome de ${pedido.responsavel}. ` +
-        `Confira o responsavel enviado ou veja as suas reservas em GET /reservas?responsavel=${pedido.responsavel}.`,
+        `Confira o responsavel enviado ou veja as suas reservas em GET /reservas?responsavel=${encodeURIComponent(String(pedido.responsavel))}.`,
     };
   }
   // CA-5 (SPEC-002): como no CA-3 da SPEC-001, só começou se inicio < agora; no minuto do início ainda cancela.

@@ -1,6 +1,6 @@
 # SPEC-002 · Cancelar reserva
 
-- **Situação:** aprovada em 28/11/2026
+- **Situação:** aprovada em 28/11/2026 · CA-2 ampliado em 17/12/2026 (link da dica codificado, achado do revisor no PR #7)
 - **Dono:** coordenação do curso
 
 ## Problema
@@ -26,6 +26,8 @@ As mensagens de erro seguem a skill `mensagem-de-erro`: dizem o que aconteceu e 
   de quem reservou, e a reserva 1 continua em `GET /reservas`.
   Quando `Prof.Ana` pede o mesmo cancelamento, então recebe 204 (a comparação não diferencia maiúsculas,
   igual ao CA-6 da SPEC-001).
+  A dica da mensagem de 403 aponta `GET /reservas?responsavel=` com o valor enviado **codificado para URL**:
+  `"prof bruno&x"` vira `prof%20bruno%26x`, para o link nunca sair quebrado.
 - **CA-3** · Dado que não existe reserva de id 99, quando alguém pede `DELETE /reservas/99` com um `responsavel`,
   então recebe 404, e a mensagem cita o id `99` e aponta `GET /reservas`.
   Id que não é um inteiro positivo (`/reservas/abc`, `/reservas/0`) também recebe 404.
