@@ -346,3 +346,66 @@ test('SPEC-002 CA-6: o id novo nunca repete um id já usado, nem o da reserva ca
   assert.equal(outra.status, 201);
   assert.ok(![1, 2].includes(outra.reserva.id), `id ${outra.reserva.id} já foi usado`);
 });
+
+// SPEC-002 CA-7: a secretaria cancela com o token. O token chega por parâmetro; nenhum teste lê process.env.
+const TOKEN_TESTE = 'token-de-teste-secretaria'; // valor de teste, não é o token real
+const comoSecretaria = { tokenEnviado: TOKEN_TESTE, tokenSecretaria: TOKEN_TESTE };
+
+test('SPEC-002 CA-7: a secretaria com token válido cancela sem responsavel; 404 e 409 valem para ela', () => {
+  // Dado a reserva 1, de prof.ana
+  const lista = [reserva1()];
+  // Quando a secretaria pede o cancelamento sem corpo, sem responsavel ou com outro nome
+  for (const corpo of [undefined, null, {}, { responsavel: '' }, { responsavel: 'prof.bruno' }]) {
+    const r = cancelarReserva(lista, '1', corpo, AGORA, comoSecretaria);
+    // Então recebe 204, e a lista nova não tem mais a reserva 1
+    assert.equal(r.status, 204, `corpo ${JSON.stringify(corpo)}`);
+    assert.deepEqual(ids(r), [], `corpo ${JSON.stringify(corpo)}`);
+  }
+  assert.equal(lista.length, 1);
+
+  // Reserva que já começou: o 409 vale também para a secretaria
+  const depoisDoInicio = new Date('2026-12-02T14:30:00-03:00');
+  const comecou = cancelarReserva(lista, '1', {}, depoisDoInicio, comoSecretaria);
+  assert.equal(comecou.status, 409);
+  assert.match(comecou.erro, /já começou/);
+  assert.equal(comecou.reservas, undefined);
+  assert.ok(!comecou.erro.includes(TOKEN_TESTE));
+  assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.bruno' }, depoisDoInicio, comoSecretaria).status, 409);
+
+  // Borda: exatamente no início ainda cancela
+  assert.equal(cancelarReserva(lista, '1', {}, new Date('2026-12-02T14:00:00-03:00'), comoSecretaria).status, 204);
+
+  // Id que não existe: 404, sem repetir o token
+  const naoExiste = cancelarReserva(lista, '99', {}, AGORA, comoSecretaria);
+  assert.equal(naoExiste.status, 404);
+  assert.match(naoExiste.erro, /99/);
+  assert.ok(!naoExiste.erro.includes(TOKEN_TESTE));
+  assert.equal(cancelarReserva(lista, 'abc', {}, AGORA, comoSecretaria).status, 404);
+});
+
+test('SPEC-002 CA-7: token errado, ausente ou vazio segue as regras do CA-2 e do CA-4', () => {
+  // Dado a reserva 1, de prof.ana
+  const lista = [reserva1()];
+  const casos = [
+    ['token errado', { tokenEnviado: 'token-errado', tokenSecretaria: TOKEN_TESTE }],
+    ['token com outra caixa', { tokenEnviado: TOKEN_TESTE.toUpperCase(), tokenSecretaria: TOKEN_TESTE }],
+    ['sem cabeçalho', { tokenEnviado: undefined, tokenSecretaria: TOKEN_TESTE }],
+    ['sem a variável', { tokenEnviado: TOKEN_TESTE, tokenSecretaria: undefined }],
+    ['variável vazia e cabeçalho vazio', { tokenEnviado: '', tokenSecretaria: '' }],
+    ['variável vazia e cabeçalho com valor', { tokenEnviado: TOKEN_TESTE, tokenSecretaria: '' }],
+    ['sem acesso', undefined],
+  ];
+  for (const [nome, acesso] of casos) {
+    // Quando prof.bruno pede: 403 (CA-2), sem repetir o token
+    const outro = cancelarReserva(lista, '1', { responsavel: 'prof.bruno' }, AGORA, acesso);
+    assert.equal(outro.status, 403, nome);
+    assert.equal(outro.reservas, undefined, nome);
+    assert.ok(!outro.erro.includes(TOKEN_TESTE), nome);
+    // Quando vem sem responsavel: 400 (CA-4)
+    const semResponsavel = cancelarReserva(lista, '1', {}, AGORA, acesso);
+    assert.equal(semResponsavel.status, 400, nome);
+    assert.match(semResponsavel.erro, /responsavel/, nome);
+    // Quando prof.ana pede: 204 (CA-1)
+    assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, AGORA, acesso).status, 204, nome);
+  }
+});

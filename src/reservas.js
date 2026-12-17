@@ -90,20 +90,22 @@ export function listarReservas(reservas, filtros = {}) {
  * @param {string} idTexto   id como veio na URL (ex.: '1')
  * @param {object} pedido    { responsavel }
  * @param {Date} agora       momento atual (injetado para o teste controlar o tempo)
+ * @param {object} acesso    { tokenEnviado, tokenSecretaria }: o token do cabeçalho e o do servidor (SPEC-002 CA-7)
  * @returns {{ status: 204, reservas: Array } | { status: number, erro: string }}
  */
-export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
+export function cancelarReserva(reservas, idTexto, pedido, agora = new Date(), acesso = {}) {
   const id = inteiroPositivo(idTexto);
   const reserva = id && reservas.find((r) => r.id === id);
   if (!reserva) {
     return { status: 404, erro: `Reserva não encontrada: ${idTexto}. Veja as reservas existentes em GET /reservas.` };
   }
-  // Ordem dos erros (SPEC-002): 404 → 400 → 403 → 409.
-  if (!pedido?.responsavel) {
+  // Ordem dos erros (SPEC-002): 404 → 400 → 403 → 409. A secretaria com token válido pula o 400 e o 403 (CA-7).
+  const secretaria = ehSecretaria(acesso);
+  if (!secretaria && !pedido?.responsavel) {
     return { status: 400, erro: 'Falta o campo responsavel: informe no corpo quem fez a reserva, ex.: { "responsavel": "prof.ana" }' };
   }
   // CA-2 (SPEC-002): sem diferenciar maiúsculas, como no filtro por responsável. A mensagem cita só quem pediu, nunca o dono.
-  if (String(reserva.responsavel).toLowerCase() !== String(pedido.responsavel).toLowerCase()) {
+  if (!secretaria && String(reserva.responsavel).toLowerCase() !== String(pedido.responsavel).toLowerCase()) {
     return {
       status: 403,
       erro: `Só o responsável pela reserva ${reserva.id} pode cancelá-la, e ela não está no nome de ${pedido.responsavel}. ` +
@@ -120,6 +122,12 @@ export function cancelarReserva(reservas, idTexto, pedido, agora = new Date()) {
   }
 
   return { status: 204, reservas: reservas.filter((r) => r !== reserva) };
+}
+
+// CA-7 (SPEC-002): só é secretaria se o servidor tem um token não vazio e o cabeçalho é idêntico a ele
+// (diferencia maiúsculas, sem trim). Sem a variável, ou com ela vazia, ninguém é secretaria.
+function ehSecretaria({ tokenEnviado, tokenSecretaria } = {}) {
+  return typeof tokenSecretaria === 'string' && tokenSecretaria !== '' && tokenEnviado === tokenSecretaria;
 }
 
 function inteiroPositivo(texto) {
