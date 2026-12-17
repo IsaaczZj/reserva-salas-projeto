@@ -3,7 +3,7 @@
 import { SALAS } from './salas.js';
 import { criarReserva, listarReservas, cancelarReserva } from './reservas.js';
 
-export function criarApp({ agora = () => new Date() } = {}) {
+export function criarApp({ agora = () => new Date(), tokenSecretaria } = {}) {
   let reservas = [];
   let ultimoId = 0; // maior id já emitido, mesmo que a reserva tenha sido cancelada (SPEC-002, CA-6)
 
@@ -29,7 +29,11 @@ export function criarApp({ agora = () => new Date() } = {}) {
       const rotaReserva = url.pathname.match(/^\/reservas\/([^/]+)$/);
       if (req.method === 'DELETE' && rotaReserva) {
         const pedido = await lerJson(req);
-        const resultado = cancelarReserva(reservas, rotaReserva[1], pedido, agora());
+        // SPEC-002 CA-7: o token do cabeçalho e o do servidor vão para a regra, que decide se é a secretaria.
+        const resultado = cancelarReserva(reservas, rotaReserva[1], pedido, agora(), {
+          tokenEnviado: req.headers['x-token-secretaria'],
+          tokenSecretaria,
+        });
         if (resultado.erro) return responder(res, resultado.status, { erro: resultado.erro });
         reservas = resultado.reservas;
         res.writeHead(204);
