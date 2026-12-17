@@ -432,3 +432,24 @@ test('CA-3: a mensagem do passado diz a hora atual em Brasília e o que fazer', 
   assert.match(r.erro, /horário de Brasília/);
   assert.match(r.erro, /início a partir/);
 });
+
+test('CA-9: reserva com mais de 4 horas devolve 400; exatamente 4 horas é aceita', () => {
+  // Dado o lab-1 livre e AGORA = 2026-12-01 08:00
+  // Quando peço o lab-1 das 14:00 às 18:01 (4h01)
+  const longa = criarReserva([], pedido({ fim: '2026-12-01T18:01:00-03:00' }), AGORA);
+  // Então recebo 400, e a mensagem diz o máximo e a duração pedida
+  assert.equal(longa.status, 400);
+  assert.equal(longa.reserva, undefined);
+  assert.match(longa.erro, /4 horas/);
+  assert.match(longa.erro, /4h01/);
+
+  // Borda: das 14:00 às 18:00 (exatamente 4h) a reserva é criada
+  assert.equal(criarReserva([], pedido({ fim: '2026-12-01T18:00:00-03:00' }), AGORA).status, 201);
+
+  // Ordem: a duração vem antes do passado (CA-3) e do conflito (CA-2)
+  const longaNoPassado = criarReserva([], pedido({
+    inicio: '2026-12-01T02:00:00-03:00',
+    fim: '2026-12-01T07:00:00-03:00',
+  }), AGORA);
+  assert.match(longaNoPassado.erro, /4 horas/);
+});

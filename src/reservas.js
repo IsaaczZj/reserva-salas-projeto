@@ -4,6 +4,7 @@
 import { salaExiste } from './salas.js';
 
 const CAMPOS_OBRIGATORIOS = ['sala', 'inicio', 'fim', 'responsavel'];
+const DURACAO_MAXIMA_MIN = 4 * 60;
 
 /**
  * Tenta criar uma reserva.
@@ -24,6 +25,16 @@ export function criarReserva(reservas, pedido, agora = new Date(), ultimoId = 0)
     return { status: 400, erro: 'Datas inválidas: use ISO 8601, ex.: 2026-12-01T14:00:00-03:00' };
   }
   if (fim <= inicio) return { status: 400, erro: 'O fim precisa ser depois do início' };
+  // CA-9 (SPEC-001): mais de 4 horas é recusado; exatamente 4 horas é aceito.
+  const minutos = Math.round((fim - inicio) / 60_000);
+  if (minutos > DURACAO_MAXIMA_MIN) {
+    const duracao = `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, '0')}`;
+    return {
+      status: 400,
+      erro: `A reserva pode durar no máximo 4 horas, e a pedida dura ${duracao}. ` +
+        'Divida em reservas menores ou encurte o horário.',
+    };
+  }
 
   // CA-3 (SPEC-001): só é passado se inicio < agora; começar exatamente agora é permitido.
   if (inicio < agora) {
