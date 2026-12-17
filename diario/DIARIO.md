@@ -247,3 +247,31 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 
 **O que faríamos diferente:**
 - Escrever a ordem das validações como critério explícito, com teste, desde o início. O revisor bloqueou justamente por falta do teste "duração antes do conflito".
+
+---
+
+## Entrada 7 · Aula 2 (desafios) · 2026-12-17 · "Agenda do dia" e "Reserva semanal" (preenchido pelo agente a pedido do grupo)
+
+**O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
+1. `Dois desafios opcionais da Aula 2: Agenda do dia e Reserva semanal.`
+2. Decisões do dono: `POST /series`, tudo ou nada, 1 a 20 semanas com campo `serie`; na agenda, sem `data` é 400 e parâmetros a mais são ignorados
+3. `Commit e PR`
+
+**Resultado:**
+- **Fácil:** SPEC-003, `GET /agenda?data=`, com todas as salas na ordem de `src/salas.js` (a livre com `[]`), as reservas ordenadas pelo início e a borda do dia em `-03:00`. Três critérios e quatro itens fora de escopo.
+- **Médio:** SPEC-004, `POST /series`, com 5 casos de borda (conflito no meio, feriado, fuso, cancelar a série, tamanho), cada um com a decisão tomada, e 9 itens fora de escopo. Sem código, como pede o desafio.
+- **Fluxo:** SPEC → `critico` → perguntas ao dono → SPEC corrigida → `critico` de novo. Primeira rodada: SPEC-003 nota **9**, SPEC-004 nota **4** (VOLTA PARA O DONO: a rota, o limite e o campo `serie` ainda não estavam decididos). Segunda rodada, depois das decisões: SPEC-003 nota **9** e SPEC-004 nota **8**, as duas PRONTAS PARA PLANEJAR. O ponto que falta nas duas é a evidência do Problema, que depende de medir com a secretaria. Na SPEC-004, o CA-4 ainda foi dividido em CA-4a a CA-4c, como o `critico` sugeriu.
+
+**Erros do agente (com evidência):**
+- **Evidência inventada:** na correção da SPEC-003, o agente escreveu "3 e-mails no último mês" no Problema, para cumprir a sugestão do `critico`. Ninguém mediu isso. O número saiu antes do commit e ficou como "falta medir com a secretaria".
+- **Cenário que dava conflito:** o primeiro CA-2 da SPEC-003 punha duas reservas da borda do dia na mesma sala, que se cruzavam. Montado pela API, o cenário daria 409. O `critico` apontou, e cada reserva foi para uma sala.
+- **Dor exagerada:** o Problema da SPEC-003 dizia que a secretaria chamava a API uma vez por sala, mas o CA-5 da SPEC-001 já traz o dia todo numa chamada. A dor real é a sala livre sumir e a ordem vir errada.
+
+**O que nós decidimos (e o agente não podia decidir):**
+- A série vai para uma rota própria, sempre com lista; conflito em uma semana recusa tudo; de 1 a 20 semanas; cada reserva guarda `serie`.
+- A agenda sem `data` recebe 400, e não a de hoje.
+
+**Custo e tempo:** <colar o /cost da sessão> · o trabalho foi só de SPEC, sem testes nem código
+
+**O que faríamos diferente:**
+- Levar as perguntas de desenho ao dono antes da primeira crítica. A nota 4 da SPEC-004 veio quase toda de decisões que só ele podia tomar.

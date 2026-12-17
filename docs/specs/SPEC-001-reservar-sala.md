@@ -48,7 +48,7 @@ Sem parâmetros, devolve todas as reservas, em ordem de criação. Parâmetro va
   A paginação vale depois dos filtros, e o total conta as reservas já filtradas.
 
 ## Fora de escopo
-Cancelamento (SPEC-002), reserva recorrente, aprovação, notificação por e-mail, login.
+Cancelamento (SPEC-002), reserva recorrente (a semanal está na SPEC-004), aprovação, notificação por e-mail, login.
 Na consulta: busca parcial por texto, intervalo de datas, ordenação escolhida pelo usuário.
 
 ## Riscos e perguntas
