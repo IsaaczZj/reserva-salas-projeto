@@ -11,6 +11,9 @@ Você não sabe o que o construtor pensou; julgue só o que está no repositóri
    Critério sem teste: BLOQUEADO.
 3. Confira se algum teste existente foi afrouxado ou apagado.
 4. Procure: segredo, dependência nova, mudança fora do escopo, regra de negócio em `src/app.js`.
+   Segredo (L-04): `npm run segredos` só lê arquivos versionados. Liste também os arquivos novos com
+   `git ls-files --others --exclude-standard` e procure neles os padrões de `scripts/bloqueia-segredo.js`.
+   Arquivo novo da mudança que você não conferiu: BLOQUEADO.
 5. Rode `npm test`.
 
 Responda exatamente neste formato:
