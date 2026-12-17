@@ -185,3 +185,38 @@ Até o PR, o código atravessou **5 portões**, e 2 deles eram de pessoas (inten
 
 **O que faríamos diferente:**
 - <completar>
+
+---
+
+## Entrada 5 · Aula 4 · 2026-12-17 · Desafios da Aula 4 (rascunho do agente: revisar)
+
+**O que pedimos ao agente (os 3 prompts mais importantes, copiados):**
+1. `Fazer os três` (desafios fácil, médio e difícil da Aula 4)
+2. `Aprovo o plano` (portão humano do contrato do CA-7)
+3. `faca o merge` (merge do PR #9, card B, para provocar o conflito do difícil)
+
+**Resultado:**
+
+| Desafio | O que foi feito | PR |
+|---|---|---|
+| Fácil · lição que vira regra | L-04: o revisor não conferia segredo em arquivo novo → passo 4 do `revisor.md`. O commit cita a lição | #8 |
+| Médio · secretaria cancela | CA-7 na SPEC-002, pelo fluxo inteiro: intenção (decisões do dono) → **crítica** (nota 9, a etapa nova da L-01) → plano aprovado → 3 commits do construtor com o vermelho registrado → revisor APROVADO | #10 |
+| Difícil · dois cards em paralelo | Card B (link do 403 codificado, PR #9) e card A (CA-7, PR #10) saíram da mesma `main`. Depois do merge do #9, o merge da `main` no card A deu conflito na SPEC-002 ("Situação"). As duas ampliações foram mantidas, e o `src/reservas.js` juntou sozinho. 43 de 43 testes. O revisor rodou **depois do merge** e conferiu com `--remerge-diff` que nada se perdeu | #9 e #10 |
+
+**3 acertos do agente:**
+- A etapa `critica` funcionou na primeira SPEC que passou por ela: achou o caso do token vazio antes do código.
+- Com dados completos em cada teste no plano (L-03 aplicada), o construtor não precisou inventar nada e não declarou nenhum desvio de conteúdo.
+- O revisor de depois do merge comparou os dois lados da junção, e não só o resultado.
+
+**Erros e surpresas (com evidência):**
+- O usuário avisou "PR #9 mergeado", mas o GitHub ainda mostrava o PR como `OPEN`. O agente conferiu antes de seguir e não juntou uma `main` velha.
+- A `main` local estava desatualizada (`ca344f0` contra `6bb8ebe` no `origin/main`). Por isso o `git diff main...HEAD` do revisor mostrou mudanças do PR #9 como se fossem do card A. Candidata a lição: o revisor compara com `origin/main` depois de um `git fetch`.
+
+**O que nós decidimos (e o agente não podia decidir):**
+- A secretaria se identifica por um token em variável de ambiente (`TOKEN_SECRETARIA`), o 409 vale também para ela, e o critério fica como CA-7 na SPEC-002.
+- A ordem do merge: o card B primeiro.
+
+**Custo e tempo:** <custo da sessão> · <minutos>
+
+**O que faríamos diferente:**
+- <completar>
