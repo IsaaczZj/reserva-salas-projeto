@@ -418,3 +418,51 @@ test('SPEC-002 CA-7: token errado, ausente ou vazio segue as regras do CA-2 e do
     assert.equal(cancelarReserva(lista, '1', { responsavel: 'prof.ana' }, AGORA, acesso).status, 204, nome);
   }
 });
+
+test('CA-3: a mensagem do passado diz a hora atual em Brasília e o que fazer', () => {
+  // Dado o horário atual (AGORA = 2026-12-01 08:00)
+  // Quando peço uma reserva que começou às 07:00
+  const r = criarReserva([], pedido({
+    inicio: '2026-12-01T07:00:00-03:00',
+    fim: '2026-12-01T09:00:00-03:00',
+  }), AGORA);
+  // Então a mensagem diz a hora atual e pede um início a partir dela (skill mensagem-de-erro)
+  assert.equal(r.status, 400);
+  assert.match(r.erro, /01\/12\/2026 08:00/);
+  assert.match(r.erro, /horário de Brasília/);
+  assert.match(r.erro, /início a partir/);
+});
+
+test('CA-9: reserva com mais de 4 horas devolve 400; exatamente 4 horas é aceita', () => {
+  // Dado o lab-1 livre e AGORA = 2026-12-01 08:00
+  // Quando peço o lab-1 das 14:00 às 18:01 (4h01)
+  const longa = criarReserva([], pedido({ fim: '2026-12-01T18:01:00-03:00' }), AGORA);
+  // Então recebo 400, e a mensagem diz o máximo e a duração pedida
+  assert.equal(longa.status, 400);
+  assert.equal(longa.reserva, undefined);
+  assert.match(longa.erro, /4 horas/);
+  assert.match(longa.erro, /4h01/);
+
+  // Borda: das 14:00 às 18:00 (exatamente 4h) a reserva é criada
+  assert.equal(criarReserva([], pedido({ fim: '2026-12-01T18:00:00-03:00' }), AGORA).status, 201);
+
+  // Ordem: a duração vem antes do passado (CA-3) e do conflito (CA-2)
+  const longaNoPassado = criarReserva([], pedido({
+    inicio: '2026-12-01T02:00:00-03:00',
+    fim: '2026-12-01T07:00:00-03:00',
+  }), AGORA);
+  assert.equal(longaNoPassado.status, 400);
+  assert.match(longaNoPassado.erro, /4 horas/);
+
+  // Segundos contam: 14:00:00 às 18:00:20 já passa de 4 horas
+  assert.equal(criarReserva([], pedido({ fim: '2026-12-01T18:00:20-03:00' }), AGORA).status, 400);
+
+  // Com uma reserva no lab-1 das 14h às 16h, um pedido longo e conflitante (15:00 às 19:01) recebe 400, não 409
+  const longaEmConflito = criarReserva(existente(), pedido({
+    inicio: '2026-12-01T15:00:00-03:00',
+    fim: '2026-12-01T19:01:00-03:00',
+    responsavel: 'prof.bruno',
+  }), AGORA);
+  assert.equal(longaEmConflito.status, 400);
+  assert.match(longaEmConflito.erro, /4 horas/);
+});

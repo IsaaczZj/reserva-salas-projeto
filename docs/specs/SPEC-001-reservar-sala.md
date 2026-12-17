@@ -1,6 +1,6 @@
 # SPEC-001 · Reservar sala
 
-- **Situação:** aprovada · CA-1 e CA-3 prontos · CA-2 no Lab 3 · CA-4 a CA-8 no desafio "Filtrar por sala"
+- **Situação:** aprovada · CA-1 a CA-8 prontos · CA-3 ampliado e CA-9 aprovados com as decisões do dono em 17/12/2026 (desafios do Lab 1)
 - **Dono:** coordenação do curso
 
 ## Problema
@@ -16,6 +16,12 @@ Professores (fazem a reserva) e secretaria (consulta a agenda). Cerca de 80 prof
   então recebe 409 com a mensagem do conflito. Horário encostado (16h às 18h) **não** é conflito.
   Outra sala no mesmo horário **não** é conflito.
 - **CA-3** · Dado o horário atual, quando peço uma reserva que começa no passado, então recebo 400.
+  A mensagem diz a hora atual no horário de Brasília e o que fazer. Ex.: com `agora` = 2026-12-01T08:00-03:00 e
+  início em 2026-12-01T07:00-03:00, a mensagem cita `01/12/2026 08:00` e pede um início a partir desse horário.
+- **CA-9** · Dado o lab-1 livre e `agora` = 2026-12-01T08:00-03:00, quando peço o lab-1 de 2026-12-01T14:00-03:00
+  a 2026-12-01T18:01-03:00 (4h01), então recebo 400, e a mensagem diz que a duração máxima é de 4 horas e mostra
+  a duração pedida (`4h01`). Borda: de 14:00 a 18:00 (exatamente 4h), a reserva é criada (201).
+  A duração é conferida logo depois de "fim antes do início", antes do passado (CA-3) e do conflito (CA-2).
 
 ### Consultar reservas (`GET /reservas`)
 Sem parâmetros, devolve todas as reservas, em ordem de criação. Parâmetro vazio (`?sala=`) é ignorado.
@@ -43,3 +49,4 @@ Na consulta: busca parcial por texto, intervalo de datas, ordenação escolhida 
 ## Riscos e perguntas
 - Fuso horário: todas as datas em ISO 8601 com fuso (ex.: `-03:00`).
 - Reserva que começa agora, neste minuto, é passado? (Decidido: só é passado se `inicio < agora`.)
+- Duração máxima (decidido em 17/12/2026): mais de 4 horas é recusado com 400; exatamente 4 horas é aceito.

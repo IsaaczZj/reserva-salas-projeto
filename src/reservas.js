@@ -4,6 +4,7 @@
 import { salaExiste } from './salas.js';
 
 const CAMPOS_OBRIGATORIOS = ['sala', 'inicio', 'fim', 'responsavel'];
+const DURACAO_MAXIMA_MIN = 4 * 60;
 
 /**
  * Tenta criar uma reserva.
@@ -24,9 +25,25 @@ export function criarReserva(reservas, pedido, agora = new Date(), ultimoId = 0)
     return { status: 400, erro: 'Datas inválidas: use ISO 8601, ex.: 2026-12-01T14:00:00-03:00' };
   }
   if (fim <= inicio) return { status: 400, erro: 'O fim precisa ser depois do início' };
+  // CA-9 (SPEC-001): mais de 4 horas é recusado; exatamente 4 horas é aceito.
+  if (fim - inicio > DURACAO_MAXIMA_MIN * 60_000) {
+    const minutos = Math.ceil((fim - inicio) / 60_000); // só para o texto: 4h00min20s aparece como 4h01
+    const duracao = `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, '0')}`;
+    return {
+      status: 400,
+      erro: `A reserva pode durar no máximo 4 horas, e a pedida dura ${duracao}. ` +
+        'Divida em reservas menores ou encurte o horário.',
+    };
+  }
 
   // CA-3 (SPEC-001): só é passado se inicio < agora; começar exatamente agora é permitido.
-  if (inicio < agora) return { status: 400, erro: 'A reserva não pode começar no passado' };
+  if (inicio < agora) {
+    return {
+      status: 400,
+      erro: `A reserva não pode começar no passado: agora são ${dataHoraEmBrasilia(agora)} (horário de Brasília). ` +
+        'Escolha um início a partir desse horário.',
+    };
+  }
   // CA-2 (SPEC-001): na mesma sala, intervalos que se cruzam conflitam; encostar (fim == início) não conflita.
   const conflito = reservas.find((r) =>
     r.sala === pedido.sala && inicio < new Date(r.fim) && new Date(r.inicio) < fim);
@@ -151,4 +168,11 @@ function horarioEmBrasilia({ inicio, fim }) {
   const [dia, horaInicio] = [local(inicio).slice(0, 10), local(inicio).slice(11, 16)];
   const [ano, mes, d] = dia.split('-');
   return `em ${d}/${mes}/${ano} das ${horaInicio} às ${local(fim).slice(11, 16)}`;
+}
+
+// "01/12/2026 08:00", no horário de Brasília (CA-3 da SPEC-001).
+function dataHoraEmBrasilia(data) {
+  const local = new Date(new Date(data).getTime() + FUSO_BRASILIA_MS).toISOString();
+  const [ano, mes, dia] = local.slice(0, 10).split('-');
+  return `${dia}/${mes}/${ano} ${local.slice(11, 16)}`;
 }
